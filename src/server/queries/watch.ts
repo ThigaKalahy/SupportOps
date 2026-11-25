@@ -2,12 +2,14 @@ import type { AgreementStatus, Prisma, WatchHeat, WatchOrigin, WatchStatus, Visi
 
 import type { AlertThresholds } from "../../lib/alert-thresholds.ts"
 import type { DailyReportWatch } from "../../lib/daily-report.ts"
+import type { WatchReportInput } from "../../lib/watch-report.ts"
 import { withManagerSeats } from "../../lib/manager-seats.ts"
 import { MODULES } from "../../lib/modules.ts"
 import type { WatchFilters, WatchTab } from "../../lib/watch-filters.ts"
-import { todayBusinessDate } from "../../lib/dates.ts"
+import { businessRangeInstants, todayBusinessDate } from "../../lib/dates.ts"
 import { deadlineSeverity, type DeadlineSeverity } from "../../lib/severity.ts"
-import { coldHighDays, compareWatch, compareWatchUrgency, reviewState, watchUrgency, type ReviewState, type WatchUrgency } from "../../lib/watch.ts"
+import { gutOf, gutScore, gutSuggestion, rankActive, type Gut } from "../../lib/gut.ts"
+import { coldHighDays, compareWatch, reviewState, watchUrgency, type ReviewState, type WatchUrgency } from "../../lib/watch.ts"
 import { db } from "../db.ts"
 import { hasModule, teamScope, type TeamContext } from "../scope.ts"
 import { visibilityFilter } from "../visibility.ts"
@@ -119,6 +121,14 @@ export interface WatchRow {
   urgency: WatchUrgency
   /** Dias em fogo alto sem mudar de grau, quando passou do limiar. */
   coldHighDays: number | null
+  /** C26: GUT (1 a 5 cada), a nota G×U×T e o grau que o GUT sugere quando discorda do atual. */
+  gut: Gut | null
+  gutScore: number | null
+  gutSuggestion: WatchHeat | null
+  /** C26: precisa de decisão gerencial desde quando (nulo = não precisa). */
+  needsDecisionAt: Date | null
+  /** C26: posição no grau (1 = o primeiro da lista), só nas ativas; null fora delas. */
+  rank: number | null
   /** Combinados que tratam a observação (C7), contando o de origem; e quantos estão abertos. */
   agreementCount: number
   openAgreementCount: number
@@ -136,6 +146,10 @@ const rowSelect = {
   lastReviewedAt: true,
   heatChangedAt: true,
   dueDate: true,
+  gutGravity: true,
+  gutUrgency: true,
+  gutTrend: true,
+  needsDecisionAt: true,
   reviewCount: true,
   resolvedAt: true,
   resolutionNote: true,
@@ -202,9 +216,20 @@ function toRow(r: RawRow, ctx: TeamContext, now: Date, t: AlertThresholds): Watc
     // Só observação ativa tem urgência; resolvida e arquivada ficam "em dia".
     urgency: r.status === "ACTIVE" ? watchUrgency(r, now, t) : { rank: 3, severity: "neutral", strong: false, daysToDue: null },
     coldHighDays: coldHighDays(r, now, t),
+    ...gutFields(r),
+    needsDecisionAt: r.needsDecisionAt,
+    rank: null,
     ...agreementCounts(r),
   }
 }
+
+function gutFields(r: RawRow): Pick<WatchRow, "gut" | "gutScore" | "gutSuggestion"> {
+  const gut = gutOf(r)
+  const score = gutScore(gut)
+  return { gut, gutScore: score, gutSuggestion: r.status === "ACTIVE" ? gutSuggestion(r.heat, score) : null }
+}
+
+
 
 /** Combinados da observação: os ligados mais o de origem (sem contar duas vezes). */
 function agreementCounts(r: RawRow): { agreementCount: number; openAgreementCount: number } {
@@ -248,8 +273,12 @@ export async function listWatchItems(ctx: TeamContext, filters: WatchFilters, t:
   const counts = Object.fromEntries((["active", "unreviewed", "resolved", "archived", "all"] as const).map((tab) => [tab, all.filter((r) => inTab(r, tab)).length])) as WatchCounts
   const list = all.filter((r) => inTab(r, filters.tab))
   if (filters.tab === "resolved" || filters.tab === "archived") list.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
-  // C22: ativas pela urgência (prazo + revisão), o mais urgente no topo de cada grau.
-  else list.sort((a, b) => Number(a.status !== "ACTIVE") - Number(b.status !== "ACTIVE") || compareWatchUrgency(a, b))
+  else {
+    // C26: ativas pelo grau e, dentro dele, pelo GUT (empate: urgência, C22); as outras no fim.
+    const active = rankActive(list.filter((r) => r.status === "ACTIVE"))
+    const rest = list.filter((r) => r.status !== "ACTIVE").sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
+    return { rows: [...active, ...rest], counts }
+  }
   return { rows: list, counts }
 }
 
@@ -267,7 +296,7 @@ export interface WatchAgreement {
 
 export interface WatchDetail extends WatchRow {
   createdBy: string
-  reviews: { id: string; reviewedAt: Date; note: string | null; heatBefore: WatchHeat; heatAfter: WatchHeat; author: string }[]
+  reviews: { id: string; reviewedAt: Date; note: string | null; heatBefore: WatchHeat; heatAfter: WatchHeat; gutBefore: number | null; gutAfter: number | null; author: string }[]
   /** C7: combinados que tratam a observação — abertos primeiro, por prazo. */
   agreements: WatchAgreement[]
 }
@@ -281,7 +310,7 @@ export async function getWatchItem(ctx: TeamContext, id: string, t: AlertThresho
       createdBy: { select: { name: true } },
       reviews: {
         orderBy: { reviewedAt: "asc" },
-        select: { id: true, reviewedAt: true, note: true, heatBefore: true, heatAfter: true, author: { select: { name: true } } },
+        select: { id: true, reviewedAt: true, note: true, heatBefore: true, heatAfter: true, gutBefore: true, gutAfter: true, author: { select: { name: true } } },
       },
     },
   })
@@ -386,4 +415,110 @@ export async function activeWatchForReport(ctx: TeamContext, t: AlertThresholds,
       urgency: watchUrgency(r, now, t),
     }
   })
+}
+
+/**
+ * C26 — relatório de exceção para a gerência (decisão do usuário em 25/11/2026): as
+ * repriorizações do dia (observação que mudou de fogo ou de GUT; chamado com prioridade
+ * alterada ou devolvido, com o módulo) e os temas ativos, por fogo e, dentro dele, pelo GUT.
+ * Mesma regra de visibilidade da tela (D34): o gestor lê as privadas, o VIEWER só as
+ * compartilhadas — o PDF avisa quando leva privada.
+ */
+export async function getWatchReport(ctx: TeamContext, t: AlertThresholds, date: Date, now = new Date()): Promise<WatchReportInput> {
+  const range = businessRangeInstants(date, date)
+  const filters: WatchFilters = { tab: "active", heat: null, memberId: null, central: null, origin: null }
+  const withValidations = hasModule(ctx, MODULES.PRIORITY_VALIDATION)
+  const [{ rows }, reviews, lastNotes, validations, team] = await Promise.all([
+    listWatchItems(ctx, filters, t, now),
+    db.watchReview.findMany({
+      where: {
+        ...teamScope(ctx),
+        reviewedAt: range,
+        watchItem: { ...scopeWhere(ctx), ...visibilityFilter(ctx) },
+      },
+      orderBy: { reviewedAt: "asc" },
+      select: {
+        reviewedAt: true,
+        note: true,
+        heatBefore: true,
+        heatAfter: true,
+        gutBefore: true,
+        gutAfter: true,
+        author: { select: { name: true } },
+        watchItem: { select: { id: true, title: true, heat: true, visibility: true } },
+      },
+    }),
+    // A última atualização em texto de cada observação ativa (o "como está").
+    db.watchReview.findMany({
+      where: { ...teamScope(ctx), note: { not: null }, watchItem: { ...scopeWhere(ctx), status: "ACTIVE", ...visibilityFilter(ctx) } },
+      orderBy: { reviewedAt: "desc" },
+      distinct: ["watchItemId"],
+      select: { watchItemId: true, note: true, reviewedAt: true },
+    }),
+    withValidations
+      ? db.priorityValidation.findMany({
+          where: { ...teamScope(ctx), deletedAt: null, validatedAt: range, outcome: { not: "MAINTAINED" } },
+          orderBy: { validatedAt: "asc" },
+          select: {
+            ticketRef: true,
+            outcome: true,
+            reasonOther: true,
+            note: true,
+            member: { select: { preferredName: true } },
+            central: { select: { name: true } },
+            analystPriority: { select: { label: true } },
+            supervisorPriority: { select: { label: true } },
+            reason: { select: { label: true } },
+          },
+        })
+      : Promise.resolve(null),
+    db.team.findFirst({ where: { id: ctx.teamId }, select: { name: true } }),
+  ])
+  const notes = new Map(lastNotes.map((n) => [n.watchItemId, { note: n.note!, at: n.reviewedAt }]))
+  return {
+    teamName: team?.name ?? "",
+    date,
+    items: rows.map((r) => ({
+      id: r.id,
+      title: r.title,
+      context: r.context,
+      heat: r.heat,
+      rank: r.rank,
+      visibility: r.visibility,
+      subject: r.member?.preferredName ?? r.central?.name ?? null,
+      central: r.member && r.central ? r.central.name : null,
+      gut: r.gut,
+      gutScore: r.gutScore,
+      gutSuggestion: r.gutSuggestion,
+      dueDate: r.dueDate,
+      urgency: r.urgency,
+      openAgreements: r.openAgreementCount,
+      needsDecisionAt: r.needsDecisionAt,
+      lastUpdate: notes.get(r.id) ?? null,
+    })),
+    watchChanges: reviews
+      .filter((rv) => rv.heatBefore !== rv.heatAfter || rv.gutBefore !== rv.gutAfter)
+      .map((rv) => ({
+        title: rv.watchItem.title,
+        heat: rv.watchItem.heat,
+        visibility: rv.watchItem.visibility,
+        heatBefore: rv.heatBefore,
+        heatAfter: rv.heatAfter,
+        gutBefore: rv.gutBefore,
+        gutAfter: rv.gutAfter,
+        note: rv.note,
+        author: rv.author.name,
+        at: rv.reviewedAt,
+      })),
+    ticketChanges: validations?.map((v) => ({
+      ticketRef: v.ticketRef,
+      outcome: v.outcome,
+      member: v.member.preferredName,
+      central: v.central?.name ?? null,
+      from: v.analystPriority.label,
+      to: v.supervisorPriority?.label ?? null,
+      reason: v.reasonOther?.trim() || v.reason?.label || null,
+      note: v.note,
+    })) ?? null,
+  }
 }

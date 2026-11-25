@@ -11,7 +11,7 @@ import { labels } from "@/lib/labels"
 const P = labels.dailies.pdf
 
 /** Entrega bytes ao navegador como download, sem abrir janela nem diálogo. */
-function saveFile(base64: string, filename: string) {
+export function saveFile(base64: string, filename: string) {
   const binary = atob(base64)
   const bytes = new Uint8Array(binary.length)
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)

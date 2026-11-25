@@ -5,7 +5,7 @@ import { CalendarIcon } from "lucide-react"
 
 import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { isBusinessDay, parseDisplayDate, todayBusinessDate } from "@/lib/dates"
+import { isBusinessDay, maskDateInput, parseDisplayDate, todayBusinessDate } from "@/lib/dates"
 import { labels } from "@/lib/labels"
 import { cn } from "@/lib/utils"
 
@@ -98,5 +98,78 @@ export function DatePickerField({
         ) : null}
       </PopoverContent>
     </Popover>
+  )
+}
+
+/**
+ * C26 — campo de data digitável COM calendário, para formulários de teclado (daily do
+ * gestor): digita-se "DD/MM/AAAA" com a máscara de sempre, ou abre-se o calendário pelo
+ * ícone ao lado (fora da ordem do Tab, para não acrescentar parada no fluxo da daily).
+ * Mesmas regras do DatePickerField: dia útil e `min`.
+ */
+export function DateInputPicker({
+  value,
+  onChange,
+  min,
+  className,
+  invalid,
+  onKeyDown,
+  "aria-label": ariaLabel,
+}: {
+  value: string
+  onChange: (value: string) => void
+  min?: Date
+  className?: string
+  invalid?: boolean
+  onKeyDown?: React.KeyboardEventHandler<HTMLInputElement>
+  "aria-label": string
+}) {
+  const [open, setOpen] = React.useState(false)
+  const parsed = parseDisplayDate(value)
+  const selected = parsed ? toLocal(parsed) : undefined
+  const today = toLocal(todayBusinessDate())
+  const minLocal = min ? toLocal(min) : undefined
+  const notBusiness = (day: Date) => !isBusinessDay(new Date(Date.UTC(day.getFullYear(), day.getMonth(), day.getDate())))
+
+  return (
+    <div className={cn("flex items-center gap-1", className)}>
+      <input
+        aria-label={ariaLabel}
+        value={value}
+        inputMode="numeric"
+        autoComplete="off"
+        placeholder={labels.forms.datePlaceholder}
+        aria-invalid={invalid || undefined}
+        className="h-8 w-28 min-w-0 rounded-sm border border-line bg-surface px-2 font-mono text-sm text-ink placeholder:text-ink-tertiary aria-[invalid=true]:border-overdue"
+        onChange={(e) => onChange(maskDateInput(e.target.value))}
+        onKeyDown={onKeyDown}
+      />
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label={`${labels.forms.openCalendar}: ${ariaLabel}`}
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded-sm text-ink-secondary hover:bg-surface-sunken hover:text-ink"
+          >
+            <CalendarIcon className="size-4" aria-hidden />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent align="end" className="w-auto p-0">
+          <Calendar
+            mode="single"
+            selected={selected}
+            defaultMonth={selected ?? minLocal ?? today}
+            today={today}
+            disabled={minLocal ? [{ before: minLocal }, notBusiness] : notBusiness}
+            onSelect={(date) => {
+              if (!date) return
+              onChange(toText(date))
+              setOpen(false)
+            }}
+          />
+        </PopoverContent>
+      </Popover>
+    </div>
   )
 }

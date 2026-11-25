@@ -6,11 +6,12 @@ import Link from "next/link"
 import { DragIndicator, DueCell } from "@/components/agreements/agreements-table"
 import { Button } from "@/components/ui/button"
 import { CentralCombobox, type CentralOption } from "@/components/ui/CentralCombobox"
+import { DateInputPicker } from "@/components/ui/date-picker-field"
 import { Input } from "@/components/ui/input"
 import { MetaLabel } from "@/components/ui/meta-label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { StatusPill } from "@/components/ui/status-pill"
-import { formatDayMonth, maskDateInput } from "@/lib/dates"
+import { formatDayMonth } from "@/lib/dates"
 import { fill, labels } from "@/lib/labels"
 import { cn } from "@/lib/utils"
 import type { ReviewItem } from "@/server/queries/dailies"
@@ -94,6 +95,7 @@ export function ReviewRow({
   onDone,
   watch,
   transferTargets,
+  minDate,
   centrals,
   showCase = false,
   report,
@@ -118,6 +120,8 @@ export function ReviewRow({
   watch?: (blockerText: string) => React.ReactNode
   /** C24: pessoas do time que podem receber o combinado (sem o dono). Vazio: a opção não aparece. */
   transferTargets?: { id: string; name: string }[]
+  /** C26: o calendário não oferece dia antes da daily. */
+  minDate?: Date
 }) {
   const blockerRef = React.useRef<HTMLInputElement>(null)
   const nextRef = React.useRef<HTMLInputElement>(null)
@@ -233,15 +237,12 @@ export function ReviewRow({
                 </div>
               ) : null}
               <div className="flex flex-col gap-1">
-                <Input
+                <DateInputPicker
                   aria-label={R.nextDueDate}
                   value={state.nextDueDate}
-                  inputMode="numeric"
-                  placeholder={labels.forms.datePlaceholder}
-                  autoComplete="off"
-                  className="h-8 w-32 font-mono"
-                  aria-invalid={Boolean(errors.nextDueDate)}
-                  onChange={(e) => onChange({ nextDueDate: maskDateInput(e.target.value) })}
+                  min={minDate}
+                  invalid={Boolean(errors.nextDueDate)}
+                  onChange={(v) => onChange({ nextDueDate: v })}
                 />
                 <FieldError id={`${idBase}-ndue-error`} message={errors.nextDueDate} />
               </div>
@@ -382,15 +383,12 @@ export function ReviewRow({
             ))}
             {state.action === "reschedule" ? (
               <div className="flex flex-col gap-1">
-                <Input
+                <DateInputPicker
                   aria-label={R.newDueDate}
                   value={state.newDueDate}
-                  inputMode="numeric"
-                  placeholder={labels.forms.datePlaceholder}
-                  autoComplete="off"
-                  className="h-8 w-32 font-mono"
-                  aria-invalid={Boolean(errors.newDueDate)}
-                  onChange={(e) => onChange({ newDueDate: maskDateInput(e.target.value) })}
+                  min={minDate}
+                  invalid={Boolean(errors.newDueDate)}
+                  onChange={(v) => onChange({ newDueDate: v })}
                 />
                 <FieldError id={`${idBase}-due-error`} message={errors.newDueDate} />
               </div>
@@ -410,15 +408,12 @@ export function ReviewRow({
                   <FieldError id={`${idBase}-rtitle-error`} message={errors.replacementTitle} />
                 </div>
                 <div className="flex flex-col gap-1">
-                  <Input
+                  <DateInputPicker
                     aria-label={R.replacementDueDate}
                     value={state.replacementDueDate}
-                    inputMode="numeric"
-                    placeholder={labels.forms.datePlaceholder}
-                    autoComplete="off"
-                    className="h-8 w-32 font-mono"
-                    aria-invalid={Boolean(errors.replacementDueDate)}
-                    onChange={(e) => onChange({ replacementDueDate: maskDateInput(e.target.value) })}
+                    min={minDate}
+                    invalid={Boolean(errors.replacementDueDate)}
+                    onChange={(v) => onChange({ replacementDueDate: v })}
                   />
                   <FieldError id={`${idBase}-rdue-error`} message={errors.replacementDueDate} />
                 </div>

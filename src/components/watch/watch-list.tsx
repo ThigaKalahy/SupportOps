@@ -5,7 +5,8 @@ import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { ArrowDownIcon, ArrowUpIcon, EllipsisIcon, PencilIcon } from "lucide-react"
 
-import { archiveWatch, changeWatchHeat, loadWatchItem, resolveWatch, reviewWatch, setWatchVisibility, updateWatch } from "@/actions/watch"
+import { archiveWatch, changeWatchHeat, loadWatchItem, resolveWatch, reviewWatch, setWatchDecision, setWatchVisibility, updateWatch } from "@/actions/watch"
+import { GutButton } from "@/components/watch/gut-button"
 import { DueCell } from "@/components/agreements/agreements-table"
 import { useQuickAgreement } from "@/components/forms/quick-agreement"
 import { Button } from "@/components/ui/button"
@@ -179,12 +180,30 @@ function WatchLine({ row, canWrite, onOpen, onEdit }: { row: WatchRow; canWrite:
           )}
         </span>
         <div className="flex min-w-0 flex-[1_1_18rem] flex-col gap-1">
-          <button type="button" onClick={onOpen} className="min-w-0 truncate text-left text-sm font-medium text-ink hover:underline">
-            {row.title}
-          </button>
+          <span className="flex min-w-0 items-baseline gap-2">
+            {/* C26: posição dentro do grau (pelo GUT). */}
+            {row.rank !== null ? (
+              <span className="shrink-0 font-mono text-xs text-ink-secondary" aria-label={fill(W.gut.rankLabel, { rank: row.rank })}>
+                {fill(W.gut.rank, { rank: row.rank })}
+              </span>
+            ) : null}
+            <button type="button" onClick={onOpen} className="min-w-0 truncate text-left text-sm font-medium text-ink hover:underline">
+              {row.title}
+            </button>
+          </span>
           <WatchLinks row={row} />
+          {active && row.needsDecisionAt ? (
+            // C26: precisa de decisão gerencial — vai em destaque no relatório para a gerência.
+            <span className="flex flex-wrap items-center gap-2 text-xs">
+              <StatusPill severity="attention" strong label={W.decision.tag} />
+              <span className="text-ink-secondary">
+                {daysSince(row.needsDecisionAt) === 0 ? W.decision.sinceToday : fill(W.decision.since, { days: plural(W.review.daysSince, daysSince(row.needsDecisionAt)) })}
+              </span>
+            </span>
+          ) : null}
         </div>
         <div className="flex shrink-0 items-center gap-3 text-xs text-ink-secondary">
+          {active ? <GutButton id={row.id} title={row.title} gut={row.gut} score={row.gutScore} canWrite={canWrite} /> : null}
           {active ? null : <StatusPill severity={HEAT_SEVERITY[row.heat]} label={W.heat[row.heat]} />}
           {active ? <DueTag row={row} /> : null}
           <span className="font-mono" title={reviewLabel(row)}>
@@ -226,6 +245,15 @@ function WatchLine({ row, canWrite, onOpen, onEdit }: { row: WatchRow; canWrite:
             >
               <ArrowUpIcon />
             </Button>
+            {row.needsDecisionAt ? (
+              <NotePopover
+                trigger={W.decision.done}
+                triggerVariant="ghost"
+                texts={W.decision}
+                submitNote={(note) => setWatchDecision({ id: row.id, needed: false, note })}
+                done={W.decision.recorded}
+              />
+            ) : null}
             <NotePopover
               trigger={W.actions.resolve}
               triggerVariant="ghost"
@@ -242,6 +270,9 @@ function WatchLine({ row, canWrite, onOpen, onEdit }: { row: WatchRow; canWrite:
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onSelect={onOpen}>{W.actions.open}</DropdownMenuItem>
                 <DropdownMenuItem onSelect={onEdit}>{W.edit.action}</DropdownMenuItem>
+                {row.needsDecisionAt ? null : (
+                  <DropdownMenuItem onSelect={() => run(() => setWatchDecision({ id: row.id, needed: true }), W.decision.marked)}>{W.decision.mark}</DropdownMenuItem>
+                )}
                 <DropdownMenuItem onSelect={() => run(() => archiveWatch({ id: row.id }), W.archivedToast)}>{W.actions.archive}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -250,6 +281,10 @@ function WatchLine({ row, canWrite, onOpen, onEdit }: { row: WatchRow; canWrite:
       </div>
       {row.coldHighDays !== null ? (
         <p className="pl-5 text-xs text-overdue">{fill(W.coldHigh, { days: row.coldHighDays })}</p>
+      ) : null}
+      {row.gutSuggestion ? (
+        // C26: o GUT discorda do grau — sugere, nunca muda sozinho.
+        <p className="pl-5 text-xs text-attention">{fill(W.gut.suggests, { score: row.gutScore ?? 0, heat: W.heat[row.gutSuggestion].toLowerCase() })}</p>
       ) : null}
       {!active && row.resolutionNote ? <p className="pl-5 text-xs text-ink-secondary">{row.resolutionNote}</p> : null}
       {error ? (
@@ -511,6 +546,10 @@ function WatchDetailSheet({
                         <span className={cn("font-medium", r.heatAfter === "HIGH" ? "text-overdue" : r.heatAfter === "MEDIUM" ? "text-attention" : "text-ink")}>
                           {fill(D.heatChange, { before: W.heat[r.heatBefore as WatchHeat], after: W.heat[r.heatAfter as WatchHeat] })}
                         </span>
+                      ) : r.gutBefore !== r.gutAfter ? (
+                        <span className="font-mono font-medium text-ink">
+                          {fill(W.gut.change, { before: r.gutBefore ?? W.gut.noneShort, after: r.gutAfter ?? W.gut.noneShort })}
+                        </span>
                       ) : (
                         <span className="text-ink-secondary">{D.reviewed}</span>
                       )}
@@ -643,4 +682,9 @@ function WatchEditForm({
       </div>
     </form>
   )
+}
+
+/** Dias corridos desde um instante (para "aguardando decisão há N dias"). */
+function daysSince(date: Date): number {
+  return Math.max(0, Math.floor((Date.now() - new Date(date).getTime()) / 86_400_000))
 }

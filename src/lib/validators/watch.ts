@@ -58,6 +58,25 @@ export const reviewWatchSchema = z.object({
 
 export const heatWatchSchema = z.object({ id: z.string().min(1), direction: z.enum(["up", "down"]) })
 
+/** C26: marcar "precisa de decisão gerencial", ou registrar a decisão tomada (texto obrigatório). */
+export const decisionWatchSchema = z.union([
+  z.object({ id: z.string().min(1), needed: z.literal(true) }),
+  z.object({ id: z.string().min(1), needed: z.literal(false), note: z.string().trim().min(3, W.decision.required).max(1000, v.tooLong) }),
+])
+
+/** C26: GUT de 1 a 5 em cada dimensão, ou `clear` para tirar; o porquê é opcional. */
+const gutValue = z.coerce.number().int().min(1).max(5)
+export const gutWatchSchema = z.union([
+  z.object({ id: z.string().min(1), clear: z.literal(true) }),
+  z.object({
+    id: z.string().min(1),
+    gravity: gutValue,
+    urgency: gutValue,
+    trend: gutValue,
+    note: z.string().trim().max(500, v.tooLong).optional().default(""),
+  }),
+])
+
 export const resolveWatchSchema = z.object({
   id: z.string().min(1),
   note: z.string().trim().min(3, W.resolveForm.required).max(1000, v.tooLong),

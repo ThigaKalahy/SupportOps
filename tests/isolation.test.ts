@@ -126,6 +126,8 @@ import { recordTimelineEvents, timelineEventFor } from "../src/server/timeline.t
 import {
   archiveWatchItemRecord,
   changeWatchHeatRecord,
+  setWatchGutRecord,
+  setWatchDecisionRecord,
   createWatchItemRecord,
   resolveWatchItemRecord,
   reviewWatchItemRecord,
@@ -889,6 +891,7 @@ const QUERIES: Record<string, Invoke> = {
     await watch.resolveWatchLinks(c, { memberId: other.member, centralId: "", agreementId: other.agreement, dailyId: "", priorityValidationId: "", devReturnId: "", oneOnOneId: "", feedbackId: "" }),
   ],
   listWatchItems: async (c) => watch.listWatchItems(c, parseWatchFilters({ tab: "all" }), await thresholds.getThresholds(c)),
+  getWatchReport: async (c) => watch.getWatchReport(c, await thresholds.getThresholds(c), new Date()),
   getWatchItem: async (c, own, other) => {
     const t = await thresholds.getThresholds(c)
     return [await watch.getWatchItem(c, own.watch, t), await watch.getWatchItem(c, other.watch, t)]
@@ -988,6 +991,8 @@ const WRITES: Record<string, (ctx: TeamContext, own: TeamFixture) => Promise<unk
   createWatchItemRecord: (c, o) => createWatchItemRecord(c, { title: "x", heat: "LOW", origin: "MANUAL", memberId: o.member }),
   reviewWatchItemRecord: (c, o) => reviewWatchItemRecord(c, { id: o.watch, note: "revisada" }),
   changeWatchHeatRecord: (c, o) => changeWatchHeatRecord(c, { id: o.watch, direction: "down" }),
+  setWatchGutRecord: (c, o) => setWatchGutRecord(c, { id: o.watch, gravity: 3, urgency: 3, trend: 3 }),
+  setWatchDecisionRecord: (c, o) => setWatchDecisionRecord(c, { id: o.watch, needed: true }),
   resolveWatchItemRecord: (c, o) => resolveWatchItemRecord(c, { id: o.watch, note: "resolvida" }),
   archiveWatchItemRecord: (c, o) => archiveWatchItemRecord(c, { id: o.watch }),
   setWatchVisibilityRecord: (c, o) => setWatchVisibilityRecord(c, { id: o.watch, visibility: "SHARED" }),

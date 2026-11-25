@@ -6,12 +6,15 @@ import { fieldErrorsOf, textOrNull, type ActionResult } from "../lib/validators/
 import {
   createWatchSchema,
   editWatchSchema,
+  decisionWatchSchema,
+  gutWatchSchema,
   heatWatchSchema,
   resolveWatchSchema,
   reviewWatchSchema,
   visibilityWatchSchema,
   watchRefSchema,
 } from "../lib/validators/watch.ts"
+import { gutOf, gutScore } from "../lib/gut.ts"
 import { cooler, defaultWatchDue, hotter } from "../lib/watch.ts"
 
 import { auditOf, writeAudit } from "./audit.ts"
@@ -148,6 +151,82 @@ export async function changeWatchHeatRecord(ctx: TeamContext, input: unknown): P
     await audit(ctx, "heat", item.id, { heat: item.heat }, { heat: next }, tx)
   })
   return { ok: true, heat: next }
+}
+
+/**
+ * C26 — dar (ou tirar) o GUT de uma observação ativa. É uma repriorização: entra no histórico
+ * (WatchReview com o GUT antes e depois e o porquê, se houver) e conta como revisão. O grau
+ * não muda sozinho — o GUT só ordena dentro do grau e sugere outro quando discorda.
+ */
+export async function setWatchGutRecord(ctx: TeamContext, input: unknown): Promise<ActionResult & { score?: number | null }> {
+  requireManager(ctx)
+  const parsed = gutWatchSchema.safeParse(input)
+  if (!parsed.success) return { ok: false, error: labels.validation.generic, fieldErrors: fieldErrorsOf(parsed.error) }
+  const item = await findOwned(ctx, parsed.data.id)
+  if (!item || item.status !== "ACTIVE") return { ok: false, error: labels.validation.generic }
+  const data = parsed.data
+  const next = "clear" in data ? null : { gravity: data.gravity, urgency: data.urgency, trend: data.trend }
+  const before = gutScore(gutOf(item))
+  const after = gutScore(next)
+  const prev = gutOf(item)
+  if (prev && next && prev.gravity === next.gravity && prev.urgency === next.urgency && prev.trend === next.trend) return { ok: true, score: after }
+  if (!prev && !next) return { ok: true, score: null }
+  const now = new Date()
+  await db.$transaction(async (tx) => {
+    await tx.watchReview.create({
+      data: {
+        ...teamScope(ctx),
+        watchItemId: item.id,
+        reviewedAt: now,
+        note: "clear" in data ? null : textOrNull(data.note),
+        heatBefore: item.heat,
+        heatAfter: item.heat,
+        gutBefore: before,
+        gutAfter: after,
+        authorUserId: ctx.userId,
+      },
+    })
+    await tx.watchItem.update({
+      where: { id: item.id, ...teamScope(ctx) },
+      data: {
+        gutGravity: next?.gravity ?? null,
+        gutUrgency: next?.urgency ?? null,
+        gutTrend: next?.trend ?? null,
+        lastReviewedAt: now,
+        reviewCount: { increment: 1 },
+      },
+    })
+    await audit(ctx, "gut", item.id, { gut: prev, score: before }, { gut: next, score: after }, tx)
+  })
+  return { ok: true, score: after }
+}
+
+/**
+ * C26 — "Precisa de decisão gerencial": marcar grava desde quando; "Decisão tomada" exige o
+ * texto da decisão, que entra no histórico como revisão. Auditado `watch.decision`.
+ */
+export async function setWatchDecisionRecord(ctx: TeamContext, input: unknown): Promise<ActionResult> {
+  requireManager(ctx)
+  const parsed = decisionWatchSchema.safeParse(input)
+  if (!parsed.success) return { ok: false, error: labels.validation.generic, fieldErrors: fieldErrorsOf(parsed.error) }
+  const item = await findOwned(ctx, parsed.data.id)
+  if (!item || item.status !== "ACTIVE") return { ok: false, error: labels.validation.generic }
+  const data = parsed.data
+  if (data.needed === (item.needsDecisionAt !== null)) return { ok: true }
+  const now = new Date()
+  await db.$transaction(async (tx) => {
+    if (!data.needed) {
+      await tx.watchReview.create({
+        data: { ...teamScope(ctx), watchItemId: item.id, reviewedAt: now, note: fill(labels.watch.decision.historyNote, { text: data.note }), heatBefore: item.heat, heatAfter: item.heat, authorUserId: ctx.userId },
+      })
+    }
+    await tx.watchItem.update({
+      where: { id: item.id, ...teamScope(ctx) },
+      data: data.needed ? { needsDecisionAt: now } : { needsDecisionAt: null, lastReviewedAt: now, reviewCount: { increment: 1 } },
+    })
+    await audit(ctx, "decision", item.id, { needsDecisionAt: item.needsDecisionAt }, data.needed ? { needsDecisionAt: now } : { needsDecisionAt: null, decision: data.note }, tx)
+  })
+  return { ok: true }
 }
 
 /** Resolver: texto obrigatório (D27); com pessoa, linha WATCH na timeline com a resolução. */

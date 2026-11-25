@@ -44,6 +44,11 @@ function row(id: string, title: string, heat: WatchHeat, reviewedDaysAgo: number
     agreementCount: 0,
     openAgreementCount: 0,
     dueDate: null as Date | null,
+    gut: null as WatchRow["gut"],
+    gutScore: null as number | null,
+    gutSuggestion: null as WatchRow["gutSuggestion"],
+    rank: null as number | null,
+    needsDecisionAt: null as Date | null,
     ...patch,
   }
   const now = new Date()

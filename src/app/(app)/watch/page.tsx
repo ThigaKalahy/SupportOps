@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 
 import { ContextActions } from "@/components/shell/context-actions"
+import { WatchReportButton } from "@/components/watch/watch-report-button"
 import { PageHeader } from "@/components/ui/page-header"
 import { RouteTabs } from "@/components/ui/route-tabs"
 import { WatchList } from "@/components/watch/watch-list"
@@ -63,6 +64,7 @@ export default async function WatchPage({
   return (
     <div className="flex flex-col gap-6">
       <ContextActions>
+        <WatchReportButton />
         <WatchToolbar
           filters={filters}
           members={options.members}

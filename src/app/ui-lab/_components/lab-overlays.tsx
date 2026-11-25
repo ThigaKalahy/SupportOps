@@ -5,7 +5,7 @@ import { CalendarPlusIcon, ClipboardListIcon, EllipsisIcon, ListChecksIcon, User
 
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
-import { DatePickerField } from "@/components/ui/date-picker-field"
+import { DateInputPicker, DatePickerField } from "@/components/ui/date-picker-field"
 import { Roulette } from "@/components/ui/roulette"
 import { formatDate } from "@/lib/dates"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -292,6 +292,9 @@ export function LabCalendar({ today }: { today: Date }) {
         <div className="w-60">
           <DatePickerField aria-label="Sugerir novo prazo (opcional)" value={suggested} onChange={setSuggested} min={today} optional />
         </div>
+      </Specimen>
+      <Specimen state="DateInputPicker · digitável com calendário (daily do gestor, C26)">
+        <DateInputPicker aria-label="Prazo" value={due} onChange={setDue} min={today} />
       </Specimen>
       <Specimen state="Roulette · parada, girando e no resultado (C19)">
         <div className="flex w-72 flex-col gap-2">

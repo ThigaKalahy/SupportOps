@@ -20,6 +20,7 @@ import { Section } from "@/components/ui/section"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { DesktopHint } from "@/components/ui/desktop-hint"
+import { DateInputPicker } from "@/components/ui/date-picker-field"
 import { formatDate, formatDayMonth, formatTime, maskDateInput, parseDisplayDate, todayBusinessDate } from "@/lib/dates"
 import { enumLabel, fill, labels } from "@/lib/labels"
 import { cn } from "@/lib/utils"
@@ -289,6 +290,8 @@ export function DailyForm({ form }: { form: DailyFormData }) {
     [form.members, form.managers],
   )
   const memberName = React.useMemo(() => new Map(responsibles.map((m) => [m.id, m.preferredName])), [responsibles])
+  // C26: o calendário dos prazos começa na data da daily (prazo antes dela é recusado).
+  const dailyMinDate = parseDisplayDate(dateInput) ?? undefined
   // Centrais ativas + as criadas nesta daily (o combobox de uma linha cria; as outras linhas já enxergam).
   const [centrals, setCentrals] = React.useState<CentralOption[]>(form.centrals)
   // P21: Alt+O na nota abre o "Colocar em observação" daquela pessoa.
@@ -719,6 +722,7 @@ export function DailyForm({ form }: { form: DailyFormData }) {
                           transferTo: errors[`review:${item.id}:transfer:memberId`],
                           transferReason: errors[`review:${item.id}:transfer:reason`],
                         }}
+                        minDate={dailyMinDate}
                         transferTargets={responsibles.filter((m) => m.id !== group.member.id).map((m) => ({ id: m.id, name: responsibleLabel(m) }))}
                         groupRef={(el) => {
                           groups.current[index] = el
@@ -944,15 +948,12 @@ export function DailyForm({ form }: { form: DailyFormData }) {
                     onChange={(e) => patchRow(row.key, { title: e.target.value })}
                     onKeyDown={onEnter}
                   />
-                  <Input
+                  <DateInputPicker
                     aria-label={`${L.newAgreements.dueDate} ${i + 1}`}
                     value={row.dueDate}
-                    inputMode="numeric"
-                    autoComplete="off"
-                    placeholder={labels.forms.datePlaceholder}
-                    className="h-8 font-mono"
-                    aria-invalid={Boolean(err("dueDate"))}
-                    onChange={(e) => patchRow(row.key, { dueDate: maskDateInput(e.target.value) })}
+                    min={dailyMinDate}
+                    invalid={Boolean(err("dueDate"))}
+                    onChange={(v) => patchRow(row.key, { dueDate: v })}
                     onKeyDown={onEnter}
                   />
                   <WatchButton
@@ -1131,14 +1132,7 @@ function ProposalsBlock({
                     className="h-8 min-w-48 flex-1"
                     onChange={(e) => onChange(p.id, { title: e.target.value })}
                   />
-                  <Input
-                    aria-label={P.due}
-                    value={s.dueDate}
-                    inputMode="numeric"
-                    autoComplete="off"
-                    className="h-8 w-32 font-mono"
-                    onChange={(e) => onChange(p.id, { dueDate: maskDateInput(e.target.value) })}
-                  />
+                  <DateInputPicker aria-label={P.due} value={s.dueDate} onChange={(v) => onChange(p.id, { dueDate: v })} />
                   {suggested && s.dueDate !== suggested ? (
                     <Button type="button" variant="ghost" size="sm" onClick={() => onChange(p.id, { dueDate: suggested })}>
                       {fill(P.useSuggested, { date: suggested })}

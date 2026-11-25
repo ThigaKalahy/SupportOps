@@ -1562,6 +1562,14 @@ model WatchItem {
   /// C22: prazo para resolver ("resolver até"), sugerido pelo grau em dias úteis e editável;
   /// estender exige motivo, gravado como revisão. Nulo = sem prazo (observações anteriores ao C22).
   dueDate              DateTime?   @db.Date
+  /// C26: matriz GUT (gravidade, urgência, tendência, 1 a 5 cada; os três ou nenhum — CHECK).
+  /// Ordena as observações DENTRO de cada grau (G×U×T, de 1 a 125). Nulo = ainda sem GUT.
+  gutGravity           Int?
+  gutUrgency           Int?
+  gutTrend             Int?
+  /// C26: precisa de decisão gerencial desde quando (nulo = não precisa). Entra em destaque no
+  /// relatório para a gerência; "Decisão tomada" limpa e grava a decisão no histórico.
+  needsDecisionAt      DateTime?   @db.Timestamptz
   resolvedAt           DateTime?   @db.Timestamptz
   resolutionNote       String?
   updatedAt            DateTime    @updatedAt @db.Timestamptz
@@ -1601,6 +1609,9 @@ model WatchReview {
   note         String?
   heatBefore   WatchHeat
   heatAfter    WatchHeat
+  /// C26: GUT (G×U×T) antes e depois, quando a revisão mudou o GUT. Nulo = não mexeu (ou não havia).
+  gutBefore    Int?
+  gutAfter     Int?
   authorUserId String
 
   watchItem WatchItem @relation(fields: [watchItemId], references: [id], onDelete: Cascade)
