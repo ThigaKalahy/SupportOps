@@ -7,6 +7,8 @@ import {
   createWatchSchema,
   editWatchSchema,
   decisionWatchSchema,
+  addWatchTicketSchema,
+  removeWatchTicketSchema,
   gutWatchSchema,
   heatWatchSchema,
   resolveWatchSchema,
@@ -15,6 +17,7 @@ import {
   watchRefSchema,
 } from "../lib/validators/watch.ts"
 import { gutOf, gutScore } from "../lib/gut.ts"
+import { parseTicketInput } from "../lib/watch-tickets.ts"
 import { cooler, defaultWatchDue, hotter } from "../lib/watch.ts"
 
 import { auditOf, writeAudit } from "./audit.ts"
@@ -225,6 +228,60 @@ export async function setWatchDecisionRecord(ctx: TeamContext, input: unknown): 
       data: data.needed ? { needsDecisionAt: now } : { needsDecisionAt: null, lastReviewedAt: now, reviewCount: { increment: 1 } },
     })
     await audit(ctx, "decision", item.id, { needsDecisionAt: item.needsDecisionAt }, data.needed ? { needsDecisionAt: now } : { needsDecisionAt: null, decision: data.note }, tx)
+  })
+  return { ok: true }
+}
+
+/**
+ * C27 — liga um chamado do Desk (interno ou do cliente) à observação ATIVA: o link colado ou o
+ * número. O mesmo chamado do mesmo tipo não se repete (devolve o que já está). Auditado
+ * `watch.ticket.add`. Não conta como revisão nem escreve timeline.
+ */
+export async function addWatchTicketRecord(ctx: TeamContext, input: unknown): Promise<(ActionResult & { ref?: string })> {
+  requireManager(ctx)
+  const parsed = addWatchTicketSchema.safeParse(input)
+  if (!parsed.success) return { ok: false, error: labels.validation.generic, fieldErrors: fieldErrorsOf(parsed.error) }
+  const item = await findOwned(ctx, parsed.data.id)
+  if (!item || item.status !== "ACTIVE") return { ok: false, error: labels.watch.tickets.notActive }
+  const patterns = await db.ticketUrlPattern.findMany({
+    where: { ...teamScope(ctx), isActive: true },
+    orderBy: { order: "asc" },
+    select: { id: true, regex: true, captureGroup: true },
+  })
+  const ticket = parseTicketInput(parsed.data.value, patterns)
+  if (!ticket) return { ok: false, error: labels.watch.tickets.invalid, fieldErrors: { value: labels.watch.tickets.invalid } }
+  const kind = parsed.data.kind
+  const existing = await db.watchTicket.findFirst({
+    where: { ...teamScope(ctx), watchItemId: item.id, kind, ticketRef: ticket.ref },
+    select: { id: true },
+  })
+  if (existing) return { ok: true, ref: ticket.ref }
+  await db.$transaction(async (tx) => {
+    const row = await tx.watchTicket.create({
+      data: { ...teamScope(ctx), watchItemId: item.id, kind, ticketRef: ticket.ref, ticketUrl: ticket.url, createdByUserId: ctx.userId },
+      select: { id: true },
+    })
+    await audit(ctx, "ticket.add", item.id, undefined, { ticketId: row.id, kind, ticketRef: ticket.ref, ticketUrl: ticket.url }, tx)
+  })
+  return { ok: true, ref: ticket.ref }
+}
+
+/** C27 — tira o chamado da observação ATIVA (apaga a ligação; a auditoria guarda o que era). */
+export async function removeWatchTicketRecord(ctx: TeamContext, input: unknown): Promise<ActionResult> {
+  requireManager(ctx)
+  const parsed = removeWatchTicketSchema.safeParse(input)
+  if (!parsed.success) return { ok: false, error: labels.validation.generic }
+  const ticket = await db.watchTicket.findFirst({
+    where: { id: parsed.data.ticketId, ...teamScope(ctx) },
+    select: { id: true, watchItemId: true, kind: true, ticketRef: true, ticketUrl: true },
+  })
+  if (!ticket) return { ok: false, error: labels.validation.generic }
+  // A observação precisa ser legível e ativa para quem tira (mesma regra de toda escrita).
+  const item = await findOwned(ctx, ticket.watchItemId)
+  if (!item || item.status !== "ACTIVE") return { ok: false, error: labels.watch.tickets.notActive }
+  await db.$transaction(async (tx) => {
+    await tx.watchTicket.delete({ where: { id: ticket.id, teamId: ctx.teamId } })
+    await audit(ctx, "ticket.remove", item.id, { ticketId: ticket.id, kind: ticket.kind, ticketRef: ticket.ticketRef, ticketUrl: ticket.ticketUrl }, undefined, tx)
   })
   return { ok: true }
 }

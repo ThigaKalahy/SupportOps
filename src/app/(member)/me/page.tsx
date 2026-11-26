@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 
 import { logoutAction } from "@/actions/auth"
+import { switchSurface } from "@/actions/team-selection"
 import { ChangePasswordButton } from "@/components/member-portal/change-password-dialog"
 import { PortalLive } from "@/components/member-portal/portal-live"
 import { ScrumMasterPortal } from "@/components/member-portal/scrum-master-portal"
@@ -87,7 +88,7 @@ export default async function MemberHomePage() {
       colleagues={colleagues}
       header={
         <>
-          <PortalHeader name={ctx.preferredName} ownPassword={ownPassword} />
+          <PortalHeader name={ctx.preferredName} ownPassword={ownPassword} alsoManager={ctx.alsoManager} />
           <ScrumMasterPortal data={scrumMaster} />
         </>
       }
@@ -99,7 +100,7 @@ export default async function MemberHomePage() {
 }
 
 /** Cabeçalho mínimo: nome, data de hoje, alterar senha (C18) e sair. Alvo de toque de 44px. */
-function PortalHeader({ name, ownPassword = false }: { name: string; ownPassword?: boolean }) {
+function PortalHeader({ name, ownPassword = false, alsoManager = false }: { name: string; ownPassword?: boolean; alsoManager?: boolean }) {
   return (
     <header className="flex items-start justify-between gap-3 border-b border-line pb-4">
       <div className="min-w-0">
@@ -107,6 +108,14 @@ function PortalHeader({ name, ownPassword = false }: { name: string; ownPassword
         <p className="text-sm text-ink-secondary first-letter:uppercase">{formatDateLong(todayBusinessDate(), "business")}</p>
       </div>
       <div className="flex min-w-0 flex-wrap justify-end gap-2">
+        {alsoManager ? (
+          // C27: o gestor que também é pessoa do time volta para as telas dele.
+          <form action={switchSurface.bind(null, "manager")}>
+            <Button type="submit" variant="secondary" className="min-h-11">
+              {L.managerSurface}
+            </Button>
+          </form>
+        ) : null}
         <ChangePasswordButton chosen={ownPassword} />
         <form action={logoutAction}>
           <Button type="submit" variant="secondary" className="min-h-11">

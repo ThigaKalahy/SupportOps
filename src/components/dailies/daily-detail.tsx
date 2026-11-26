@@ -36,6 +36,9 @@ export function DailyDetail({ daily }: { daily: Detail }) {
                     {r.title}
                   </Link>
                 </span>
+                {r.central || r.why ? (
+                  <span className="text-xs text-ink-secondary">{[r.central, r.why ? fill(labels.dailies.review.why, { text: r.why }) : null].filter(Boolean).join(" · ")}</span>
+                ) : null}
                 {r.blockerText ? (
                   <span className="text-xs text-ink-secondary">
                     {r.blockerText}
@@ -72,7 +75,7 @@ export function DailyDetail({ daily }: { daily: Detail }) {
                   {c.title}
                 </Link>
                 <DateStamp date={c.dueDate} kind="business" className="text-ink-secondary" />
-                {c.addedAt ? <span className="text-xs text-ink-secondary">{fill(D.afterDaily, { time: formatTime(c.addedAt) })}</span> : null}
+                {c.addedAt ? <span className="text-xs text-ink-secondary">{fill(c.addedBefore ? D.beforeDaily : D.afterDaily, { time: formatTime(c.addedAt) })}</span> : null}
               </li>
             ))}
           </ul>

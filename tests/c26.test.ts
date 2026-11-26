@@ -101,6 +101,7 @@ describe("C26 — relatório de exceção para a gerência", () => {
         urgency: { rank: 0, severity: "overdue", strong: false, daysToDue: -1 },
         openAgreements: 2,
         needsDecisionAt: new Date("2026-11-20T12:00:00Z"),
+        tickets: [{ kind: "INTERNAL", ref: "4321" }, { kind: "CLIENT", ref: "98765" }],
         lastUpdate: { note: "Escalado para o fornecedor.", at: new Date("2026-11-24T15:00:00Z") },
       },
       {
@@ -119,6 +120,7 @@ describe("C26 — relatório de exceção para a gerência", () => {
         urgency: calm,
         openAgreements: 0,
         needsDecisionAt: null,
+        tickets: [],
         lastUpdate: null,
       },
     ],

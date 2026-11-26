@@ -1,4 +1,4 @@
-import type { AgreementStatus, Prisma, WatchHeat, WatchOrigin, WatchStatus, Visibility } from "@prisma/client"
+import type { AgreementStatus, Prisma, WatchHeat, WatchOrigin, WatchStatus, WatchTicketKind, Visibility } from "@prisma/client"
 
 import type { AlertThresholds } from "../../lib/alert-thresholds.ts"
 import type { DailyReportWatch } from "../../lib/daily-report.ts"
@@ -97,6 +97,13 @@ export interface WatchLinkView {
   href: string
 }
 
+export interface WatchTicketView {
+  id: string
+  kind: WatchTicketKind
+  ref: string
+  url: string | null
+}
+
 export interface WatchRow {
   id: string
   title: string
@@ -129,6 +136,8 @@ export interface WatchRow {
   needsDecisionAt: Date | null
   /** C26: posição no grau (1 = o primeiro da lista), só nas ativas; null fora delas. */
   rank: number | null
+  /** C27: chamados do Desk ligados (internos primeiro). */
+  tickets: WatchTicketView[]
   /** Combinados que tratam a observação (C7), contando o de origem; e quantos estão abertos. */
   agreementCount: number
   openAgreementCount: number
@@ -162,6 +171,8 @@ const rowSelect = {
   devReturn: { select: { id: true, ticketRef: true, deletedAt: true } },
   oneOnOne: { select: { id: true, date: true, memberId: true, visibility: true, deletedAt: true } },
   feedback: { select: { id: true, date: true, memberId: true, visibility: true, deletedAt: true } },
+  // C27: chamados do Desk, internos primeiro, na ordem em que foram ligados.
+  tickets: { orderBy: [{ kind: "asc" }, { createdAt: "asc" }], select: { id: true, kind: true, ticketRef: true, ticketUrl: true } },
   // C7: combinados ligados (o de origem vem em `agreement`).
   agreements: { where: { deletedAt: null }, select: { id: true, status: true } },
 } satisfies Prisma.WatchItemSelect
@@ -219,6 +230,7 @@ function toRow(r: RawRow, ctx: TeamContext, now: Date, t: AlertThresholds): Watc
     ...gutFields(r),
     needsDecisionAt: r.needsDecisionAt,
     rank: null,
+    tickets: r.tickets.map((t) => ({ id: t.id, kind: t.kind, ref: t.ticketRef, url: t.ticketUrl })),
     ...agreementCounts(r),
   }
 }
@@ -494,6 +506,7 @@ export async function getWatchReport(ctx: TeamContext, t: AlertThresholds, date:
       urgency: r.urgency,
       openAgreements: r.openAgreementCount,
       needsDecisionAt: r.needsDecisionAt,
+      tickets: r.tickets.map((t) => ({ kind: t.kind, ref: t.ref })),
       lastUpdate: notes.get(r.id) ?? null,
     })),
     watchChanges: reviews

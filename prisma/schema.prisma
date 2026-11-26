@@ -246,6 +246,7 @@ model User {
 
   watchItems   WatchItem[]
   watchReviews WatchReview[]
+  watchTickets WatchTicket[]
 
   @@index([organizationId])
 }
@@ -314,6 +315,7 @@ model Team {
   dailyParticipants       DailyParticipant[]
   agreementParticipants   AgreementParticipant[]
   watchReviews            WatchReview[]
+  watchTickets            WatchTicket[]
   developmentActions      DevelopmentAction[]
   scoreComponents         ScoreComponent[]
   metricResults           MetricResult[]
@@ -1587,6 +1589,8 @@ model WatchItem {
   feedback           Feedback?           @relation(fields: [feedbackId], references: [id], onDelete: SetNull)
 
   reviews        WatchReview[]
+  /// C27: chamados do Desk (interno e do cliente) ligados ao tema.
+  tickets        WatchTicket[]
   /// Combinados que tratam esta observação (C7). `agreementId` continua sendo o de origem.
   agreements     Agreement[]     @relation("WatchAgreements")
   timelineEvents TimelineEvent[]
@@ -1620,6 +1624,35 @@ model WatchReview {
   team Team @relation(fields: [teamId], references: [id], onDelete: Restrict)
 
   @@index([teamId, watchItemId, reviewedAt])
+}
+
+/// C27 (decisão do usuário em 26/11/2026): chamados do Desk ligados a uma observação — os
+/// internos (abertos pelo time) e os do cliente —, opcionais, para saber quais chamados tratam o
+/// tema. Guarda o número e, quando colado, o link. Tirar um chamado apaga a ligação (tabela de
+/// junção, D10); a auditoria guarda o que era.
+enum WatchTicketKind {
+  INTERNAL
+  CLIENT
+}
+
+model WatchTicket {
+  id              String          @id @default(cuid())
+  teamId          String
+  watchItemId     String
+  kind            WatchTicketKind
+  ticketRef       String
+  ticketUrl       String?
+  createdAt       DateTime        @default(now()) @db.Timestamptz
+  createdByUserId String
+
+  watchItem WatchItem @relation(fields: [watchItemId], references: [id], onDelete: Cascade)
+  createdBy User      @relation(fields: [createdByUserId], references: [id])
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Restrict)
+
+  @@unique([watchItemId, kind, ticketRef])
+  @@index([teamId, watchItemId])
+  @@index([teamId, ticketRef])
 }
 
 /// Troca de responsável de um combinado (C4). O combinado muda de dono e o histórico

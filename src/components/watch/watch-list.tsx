@@ -7,6 +7,7 @@ import { ArrowDownIcon, ArrowUpIcon, EllipsisIcon, PencilIcon } from "lucide-rea
 
 import { archiveWatch, changeWatchHeat, loadWatchItem, resolveWatch, reviewWatch, setWatchDecision, setWatchVisibility, updateWatch } from "@/actions/watch"
 import { GutButton } from "@/components/watch/gut-button"
+import { WatchTicketsSection, WatchTicketTags } from "@/components/watch/watch-tickets"
 import { DueCell } from "@/components/agreements/agreements-table"
 import { useQuickAgreement } from "@/components/forms/quick-agreement"
 import { Button } from "@/components/ui/button"
@@ -128,7 +129,7 @@ function daysText(days: number): string {
   return days === 0 ? W.review.today : plural(W.review.daysSince, days)
 }
 
-function WatchLinks({ row }: { row: WatchRow }) {
+function WatchLinks({ row, withTickets = true }: { row: WatchRow; withTickets?: boolean }) {
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5">
       {row.member ? (
@@ -146,6 +147,7 @@ function WatchLinks({ row }: { row: WatchRow }) {
       ) : (
         <MetaLabel>{W.origin[row.origin]}</MetaLabel>
       )}
+      {withTickets ? <WatchTicketTags tickets={row.tickets} /> : null}
     </span>
   )
 }
@@ -464,7 +466,7 @@ function WatchDetailSheet({
               </SheetTitle>
               <SheetDescription>{fill(D.created, { date: new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" }).format(detail.createdAt) })} · {detail.createdBy}</SheetDescription>
             </SheetHeader>
-            <WatchLinks row={detail} />
+            <WatchLinks row={detail} withTickets={false} />
             {detail.status === "ACTIVE" ? (
               <p className="flex flex-wrap items-center gap-2 text-sm text-ink-secondary">
                 <span>{W.due.field}:</span>
@@ -497,6 +499,15 @@ function WatchDetailSheet({
                 <p className="text-sm whitespace-pre-line text-ink">{detail.resolutionNote}</p>
               </div>
             ) : null}
+            <WatchTicketsSection
+              watchItemId={detail.id}
+              tickets={detail.tickets}
+              editable={editable}
+              onChanged={() => {
+                setVersion((v) => v + 1)
+                router.refresh()
+              }}
+            />
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between gap-2">
                 <MetaLabel>{plural(W.agreements.count, detail.agreements.length)}</MetaLabel>

@@ -273,7 +273,7 @@ export async function getMyAgreements(ctx: TeamContext, today = todayBusinessDat
     where: { ...teamScope(ctx), ...withManagerSeats, status: { not: "INACTIVE" }, OR: [{ managerUserId: ctx.userId }, { userId: ctx.userId }] },
     // Pessoa do time vem antes do lugar de gestor (quem é as duas coisas recebe como pessoa).
     orderBy: { managerUserId: { sort: "asc", nulls: "first" } },
-    select: { id: true },
+    select: { id: true, userId: true, status: true },
   })
   if (!owner) return null
   const where = { ...teamScope(ctx), memberId: owner.id, status: { in: ["OPEN" as const, "IN_PROGRESS" as const] } }
@@ -288,6 +288,8 @@ export async function getMyAgreements(ctx: TeamContext, today = todayBusinessDat
   ])
   return {
     memberId: owner.id,
+    /** C27: o gestor é pessoa ATIVA do time — tem a pré-daily (/me) como os demais. */
+    preDaily: owner.userId === ctx.userId && owner.status === "ACTIVE",
     total,
     rows: rows.map((a) => ({
       id: a.id,

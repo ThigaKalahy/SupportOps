@@ -124,7 +124,9 @@ import {
 } from "../src/server/settings.ts"
 import { recordTimelineEvents, timelineEventFor } from "../src/server/timeline.ts"
 import {
+  addWatchTicketRecord,
   archiveWatchItemRecord,
+  removeWatchTicketRecord,
   changeWatchHeatRecord,
   setWatchGutRecord,
   setWatchDecisionRecord,
@@ -301,6 +303,8 @@ describe("estrutural: escopo de time em toda leitura e escrita (sem banco)", () 
   const ESTABLISHES_CONTEXT: Record<string, string> = {
     "actions/team-selection.ts:selectTeam":
       "escolhe o time ativo (P23): confere o time pedido com teamContextFor (TeamAccess) antes de gravar o cookie",
+    "actions/team-selection.ts:switchSurface":
+      "alterna gestor ↔ pré-daily no time ativo (C27): confere a tela pedida com memberContextFor ou teamContextFor antes de gravar o cookie de superfície",
   }
 
   test("toda Server Action monta o contexto de time; as de escrita exigem nível MANAGER (ou administração)", () => {
@@ -993,6 +997,8 @@ const WRITES: Record<string, (ctx: TeamContext, own: TeamFixture) => Promise<unk
   changeWatchHeatRecord: (c, o) => changeWatchHeatRecord(c, { id: o.watch, direction: "down" }),
   setWatchGutRecord: (c, o) => setWatchGutRecord(c, { id: o.watch, gravity: 3, urgency: 3, trend: 3 }),
   setWatchDecisionRecord: (c, o) => setWatchDecisionRecord(c, { id: o.watch, needed: true }),
+  addWatchTicketRecord: (c, o) => addWatchTicketRecord(c, { id: o.watch, kind: "INTERNAL", value: "12345" }),
+  removeWatchTicketRecord: (c, o) => removeWatchTicketRecord(c, { ticketId: o.watch }),
   resolveWatchItemRecord: (c, o) => resolveWatchItemRecord(c, { id: o.watch, note: "resolvida" }),
   archiveWatchItemRecord: (c, o) => archiveWatchItemRecord(c, { id: o.watch }),
   setWatchVisibilityRecord: (c, o) => setWatchVisibilityRecord(c, { id: o.watch, visibility: "SHARED" }),

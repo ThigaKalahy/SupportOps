@@ -43,6 +43,8 @@ export interface WatchReportInput {
     openAgreements: number
     /** Precisa de decisão gerencial desde quando (nulo = não precisa). */
     needsDecisionAt: Date | null
+    /** C27: chamados do Desk ligados (interno e do cliente). */
+    tickets: { kind: "INTERNAL" | "CLIENT"; ref: string }[]
     lastUpdate: { note: string; at: Date } | null
   }[]
   watchChanges: {
@@ -205,9 +207,15 @@ function itemsByHeat(doc: PdfDocument, items: ReportItem[]) {
       }
       if (item.openAgreements) facts.push({ text: ` · ${plural(R.openAgreements, item.openAgreements)}`, gray: 0.35 })
       if (item.needsDecisionAt) facts.push({ text: ` · ${fill(R.waitingSince, { date: formatDayMonth(item.needsDecisionAt) })}`, font: "bold", gray: 0.2 })
-    if (item.gutSuggestion) facts.push({ text: ` · ${fill(R.suggests, { heat: heatName(item.gutSuggestion).toLowerCase() })}`, font: "italic", gray: 0.35 })
+      if (item.gutSuggestion) facts.push({ text: ` · ${fill(R.suggests, { heat: heatName(item.gutSuggestion).toLowerCase() })}`, font: "italic", gray: 0.35 })
       doc.paragraph(facts, { size: 9, after: 1 })
 
+      // C27: chamados do Desk, por tipo ("Desk interno: 1234, 5678 · Desk cliente: 999").
+      const desk = (["INTERNAL", "CLIENT"] as const)
+        .map((kind) => ({ kind, refs: item.tickets.filter((t) => t.kind === kind).map((t) => t.ref) }))
+        .filter((g) => g.refs.length)
+        .map((g) => fill(labels.watch.tickets.report, { kind: labels.watch.tickets.kinds[g.kind], refs: g.refs.join(", ") }))
+      if (desk.length) doc.paragraph([{ text: desk.join(" · "), gray: 0.3 }], { size: 9, after: 1 })
       if (item.context?.trim()) doc.paragraph([{ text: clip(item.context, CONTEXT_MAX), gray: 0.25 }], { size: 9, after: 1 })
       if (item.lastUpdate) {
         doc.paragraph(

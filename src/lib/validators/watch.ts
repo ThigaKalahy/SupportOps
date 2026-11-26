@@ -94,6 +94,15 @@ export const editWatchSchema = z.object({
   dueReason: z.string().trim().max(300, v.tooLong).default(""),
 })
 
+/** C27: chamado do Desk ligado à observação — o link colado ou o número. */
+export const WATCH_TICKET_KINDS = ["INTERNAL", "CLIENT"] as const
+export const addWatchTicketSchema = z.object({
+  id: z.string().min(1),
+  kind: z.enum(WATCH_TICKET_KINDS),
+  value: z.string().trim().min(1, W.tickets.invalid).max(500, v.tooLong),
+})
+export const removeWatchTicketSchema = z.object({ ticketId: z.string().min(1).max(40) })
+
 export const visibilityWatchSchema = z.object({ id: z.string().min(1), visibility: z.enum(["PRIVATE", "SHARED"]) })
 
 /** Observações criadas num formulário ainda não salvo (daily, 1:1, feedback, combinado): ligadas ao salvar. */

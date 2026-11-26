@@ -11,7 +11,9 @@ import { todayBusinessDate } from "@/lib/dates"
 import { labels } from "@/lib/labels"
 import { buildWatchReportPdf, watchReportFilename } from "@/lib/watch-report"
 import {
+  addWatchTicketRecord,
   archiveWatchItemRecord,
+  removeWatchTicketRecord,
   changeWatchHeatRecord,
   createWatchItemRecord,
   resolveWatchItemRecord,
@@ -54,6 +56,15 @@ export async function setWatchDecision(input: unknown): Promise<ActionResult> {
 /** C26: GUT da observação (ordena dentro do grau). */
 export async function setWatchGut(input: unknown) {
   return runAction("watch", async () => setWatchGutRecord(await requireWriteContext(), input), PATHS)
+}
+
+/** C27: chamados do Desk (interno e do cliente) da observação. */
+export async function addWatchTicket(input: unknown) {
+  return runAction("watch", async () => addWatchTicketRecord(await requireWriteContext(), input), PATHS)
+}
+
+export async function removeWatchTicket(input: unknown): Promise<ActionResult> {
+  return runAction("watch", async () => removeWatchTicketRecord(await requireWriteContext(), input), PATHS)
 }
 
 export async function resolveWatch(input: unknown): Promise<ActionResult> {

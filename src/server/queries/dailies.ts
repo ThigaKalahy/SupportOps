@@ -363,6 +363,7 @@ const detailInclude = {
           description: true,
           memberId: true,
           member: { select: { preferredName: true } },
+          central: { select: { name: true } },
           replacedBy: { select: { id: true, title: true, dueDate: true } },
         },
       },
@@ -415,6 +416,8 @@ export interface DailyDetail {
     reason: string | null
     newDueDate: Date | null
     replacement: { id: string; title: string; dueDate: Date } | null
+    /** C28: central do combinado revisado (também quando feito). */
+    central: string | null
     why: string | null
   }[]
   created: {
@@ -426,8 +429,10 @@ export interface DailyDetail {
     central: string | null
     isReplacement: boolean
     why: string | null
-    /** Criado fora da daily, no mesmo dia e depois dela: quando (entra no resumo, no WhatsApp e no PDF). */
+    /** Criado fora da daily, no mesmo dia: quando (entra no resumo, no WhatsApp e no PDF). */
     addedAt: Date | null
+    /** C28: criado antes da daily (no portal, por exemplo), e não depois. */
+    addedBefore: boolean
   }[]
   whatsapp: WhatsAppDaily
 }
@@ -455,16 +460,18 @@ type LateAgreement = {
 }
 
 /**
- * Combinados que entraram DEPOIS da daily, no mesmo dia, fora de qualquer daily
- * (criação rápida, 1:1, feedback): fazem parte do resumo daquele dia — tela,
- * WhatsApp e PDF. Cada um vai para a última daily do dia registrada antes dele.
- * Daily retroativa (registrada outro dia) não recebe nada.
+ * Combinados criados NO DIA da daily fora de qualquer daily (criação rápida, 1:1, feedback,
+ * o próprio colaborador no portal): fazem parte do resumo daquele dia — tela, WhatsApp e PDF.
+ * C8: os criados depois dela. C28: também os criados ANTES dela no mesmo dia (o colaborador
+ * cria no portal antes da daily) e que ela não revisou — antes sumiam do PDF: não eram
+ * "criados na daily" nem "depois", e sem desfecho não viravam revisão. Daily retroativa
+ * (registrada outro dia) não recebe nada.
  */
 async function lateAgreementsByDaily(ctx: TeamContext, dailies: DailyWithDetail[]): Promise<Map<string, LateAgreement[]>> {
   const out = new Map<string, LateAgreement[]>()
   const windows = dailies.flatMap((d) => {
-    const { lt } = businessRangeInstants(d.date, d.date)
-    return d.createdAt < lt ? [{ daily: d, gte: d.createdAt, lt }] : []
+    const { gte, lt } = businessRangeInstants(d.date, d.date)
+    return d.createdAt >= gte && d.createdAt < lt ? [{ daily: d, gte, lt }] : []
   })
   if (!windows.length) return out
   const agreements = await db.agreement.findMany({
@@ -479,10 +486,17 @@ async function lateAgreementsByDaily(ctx: TeamContext, dailies: DailyWithDetail[
     select: lateSelect,
   })
   for (const a of agreements) {
+    // Uma daily por data (C10); se houver mais de uma no dia, a última aberta antes do combinado.
     const owner = windows
       .filter((w) => a.createdAt >= w.gte && a.createdAt < w.lt)
-      .sort((x, y) => y.gte.getTime() - x.gte.getTime())[0]
+      .sort((x, y) => {
+        const xb = x.daily.createdAt <= a.createdAt ? 1 : 0
+        const yb = y.daily.createdAt <= a.createdAt ? 1 : 0
+        return yb - xb || y.daily.createdAt.getTime() - x.daily.createdAt.getTime()
+      })[0]
     if (!owner) continue
+    // Revisado nesta daily: já aparece em "Combinados de ontem", com o desfecho.
+    if (owner.daily.checkins.some((c) => c.agreement.id === a.id)) continue
     out.set(owner.daily.id, [...(out.get(owner.daily.id) ?? []), a])
   }
   return out
@@ -510,6 +524,7 @@ function toDetail(daily: DailyWithDetail, late: LateAgreement[] = [], whyOn = fa
     reason: c.blockerReason?.label ?? null,
     newDueDate: c.newDueDate,
     replacement: c.outcome !== "DONE" && !c.newDueDate ? c.agreement.replacedBy : null,
+    central: c.agreement.central?.name ?? null,
     why: why(c.agreement.description),
   }))
   const created = daily.sourcedAgreements.map((a) => ({
@@ -522,6 +537,7 @@ function toDetail(daily: DailyWithDetail, late: LateAgreement[] = [], whyOn = fa
     isReplacement: a.replacesAgreementId !== null,
     why: why(a.description),
     addedAt: null as Date | null,
+    addedBefore: false,
   }))
   for (const a of late) {
     created.push({
@@ -534,6 +550,7 @@ function toDetail(daily: DailyWithDetail, late: LateAgreement[] = [], whyOn = fa
       isReplacement: false,
       why: why(a.description),
       addedAt: a.createdAt,
+      addedBefore: a.createdAt < daily.createdAt,
     })
   }
   return {

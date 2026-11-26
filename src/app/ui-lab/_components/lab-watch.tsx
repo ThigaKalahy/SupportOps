@@ -49,6 +49,7 @@ function row(id: string, title: string, heat: WatchHeat, reviewedDaysAgo: number
     gutSuggestion: null as WatchRow["gutSuggestion"],
     rank: null as number | null,
     needsDecisionAt: null as Date | null,
+    tickets: [] as WatchRow["tickets"],
     ...patch,
   }
   const now = new Date()
@@ -68,7 +69,7 @@ const ROWS: WatchRow[] = [
     openAgreementCount: 3,
     dueDate: daysAgo(2),
   }),
-  row("w2", "Escalonamentos da Central Alfa voltando sem diagnóstico", "HIGH", 1, 3, { member: null, central: { id: "c1", name: "Central Alfa" }, origin: "MANUAL" }),
+  row("w2", "Escalonamentos da Central Alfa voltando sem diagnóstico", "HIGH", 1, 3, { member: null, central: { id: "c1", name: "Central Alfa" }, origin: "MANUAL", tickets: [{ id: "t1", kind: "INTERNAL", ref: "48213", url: null }, { id: "t2", kind: "CLIENT", ref: "91877", url: "https://desk.exemplo/chamado/91877" }] }),
   row("w3", "Larissa insegura com chamados de hardware", "MEDIUM", 9, 9, { member: { id: "m1", preferredName: "Larissa" }, reviewCount: 0 }),
   row("w4", "Ritmo da fila N2 depois das férias", "LOW", 10, 40, { member: null, origin: "MANUAL", reviewCount: 1 }),
 ]

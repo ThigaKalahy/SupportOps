@@ -16,7 +16,10 @@ import { db } from "./db.ts"
  * outro. Um `MemberContext` passado a uma query do gestor faz `teamScope` lançar.
  *
  * Exige, a cada requisição: sessão, `User.isActive`, TeamAccess MEMBER não revogado
- * no time ativo e a pessoa (TeamMember) ATIVA ligada à conta. Pessoa desativada não
+ * no time ativo e a pessoa (TeamMember) ATIVA ligada à conta. C27 (decisão do usuário em
+ * 26/11/2026): o gestor (ou leitor) que também é pessoa do time — TeamMember.userId = a conta,
+ * como o Rodolfo no Suporte — entra na mesma pré-daily, pelo "Relatar para a daily" da home;
+ * o portal continua mostrando só o que é dele (D38, D40), e o nível não muda nada lá dentro. Pessoa desativada não
  * entra, mesmo com login válido — é o caminho de offboarding. O time ativo vem do
  * cookie, reconfirmado aqui; inválido, só resolve sozinho quando a conta é
  * colaboradora de exatamente um time (a mesma regra do lado do gestor). Nunca cai
@@ -36,6 +39,8 @@ export interface MemberContext {
   /** A pessoa desta conta no time. */
   memberId: string
   preferredName: string
+  /** C27: a conta também tem as telas do gestor neste time (gestor que é pessoa do time). */
+  alsoManager: boolean
 }
 
 export type MemberAccessReason = "unauthenticated" | "inactive" | "no-access" | "no-member"
@@ -55,8 +60,9 @@ export async function memberContextFor(userId: string, teamId: string): Promise<
   const user = await db.user.findUnique({ where: { id: userId }, select: { isActive: true } })
   if (!user?.isActive) throw new MemberAccessError("inactive")
   const access = await db.teamAccess.findFirst({
-    where: { userId, teamId, level: "MEMBER", revokedAt: null, team: { isActive: true } },
-    select: { team: { select: { organizationId: true } } },
+    // C27: qualquer nível serve, desde que a conta seja a pessoa ATIVA do time (conferido abaixo).
+    where: { userId, teamId, revokedAt: null, team: { isActive: true } },
+    select: { level: true, team: { select: { organizationId: true } } },
   })
   if (!access) throw new MemberAccessError("no-access")
   const member = await db.teamMember.findFirst({
@@ -64,7 +70,7 @@ export async function memberContextFor(userId: string, teamId: string): Promise<
     select: { id: true, preferredName: true },
   })
   if (!member) throw new MemberAccessError("no-member")
-  return { kind: "member", userId, organizationId: access.team.organizationId, teamId, memberId: member.id, preferredName: member.preferredName }
+  return { kind: "member", userId, organizationId: access.team.organizationId, teamId, memberId: member.id, preferredName: member.preferredName, alsoManager: access.level !== "MEMBER" }
 }
 
 /** Times em que a conta é colaboradora (acesso não revogado, time ativo). */

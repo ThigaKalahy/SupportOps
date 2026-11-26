@@ -3,6 +3,7 @@
 import Link from "next/link"
 import * as React from "react"
 
+import { switchSurface } from "@/actions/team-selection"
 import { CompleteAgreementDialog } from "@/components/agreements/complete-agreement-dialog"
 import { DueCell } from "@/components/agreements/agreements-table"
 import { Button } from "@/components/ui/button"
@@ -50,6 +51,14 @@ export function MyAgreements({ data, canWrite }: { data: Data; canWrite: boolean
         <Link href={`/agreements?member=${data.memberId}&view=open`} className="text-xs text-ink-secondary hover:text-ink hover:underline">
           {L.homeMore}
         </Link>
+      ) : null}
+      {data.preDaily ? (
+        // C27: o gestor que também é pessoa do time relata na mesma pré-daily do time.
+        <form action={switchSurface.bind(null, "member")}>
+          <Button type="submit" size="sm" variant="secondary" title={L.preDailyHint}>
+            {L.preDaily}
+          </Button>
+        </form>
       ) : null}
       <CompleteAgreementDialog agreement={completing} onOpenChange={(open) => !open && setCompleting(null)} />
     </Section>

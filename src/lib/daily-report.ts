@@ -44,6 +44,8 @@ export interface DailyReportInput {
     reason: string | null
     newDueDate: Date | null
     replacement: { title: string; dueDate: Date } | null
+    /** C28: central do combinado revisado. */
+    central?: string | null
     why?: string | null
   }[]
   created: {
@@ -151,7 +153,7 @@ export function buildDailyPdf(daily: DailyReportInput, watch: DailyReportWatch[]
     if (reviewed.length) {
       section(doc, P.reviewed)
       for (const r of reviewed) {
-        const runs: PdfRun[] = [{ text: enumLabel("checkinOutcome", r.outcome), font: "bold" }, { text: ` — ${r.title}` }]
+        const runs: PdfRun[] = [{ text: enumLabel("checkinOutcome", r.outcome), font: "bold" }, { text: ` — ${r.title}${r.central ? ` — ${r.central}` : ""}` }]
         if (r.outcome !== "DONE") {
           const details: string[] = []
           if (r.why) details.push(fill(P.why, { text: r.why }))

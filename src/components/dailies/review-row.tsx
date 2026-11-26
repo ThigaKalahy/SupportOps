@@ -163,7 +163,10 @@ export function ReviewRow({
     return (
       <li className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-3 py-1.5 last:border-b-0">
         <StatusPill severity={r.outcome === "DONE" ? "calm" : r.outcome === "PARTIAL" ? "attention" : "overdue"} label={OUTCOMES.find((o) => o.value === r.outcome)!.label} />
-        <span className="min-w-0 flex-1 truncate text-sm text-ink-secondary">{item.title}</span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="truncate text-sm text-ink-secondary">{item.title}</span>
+          {item.centralName ? <span className="text-xs text-ink-secondary">{item.centralName}</span> : null}
+        </span>
         {detail.length ? <span className="text-xs text-ink-secondary">{detail.join(" · ")}</span> : null}
         <MetaLabel>{labels.dailies.edit.reviewedHere}</MetaLabel>
       </li>
@@ -187,8 +190,11 @@ export function ReviewRow({
         {reportLine}
         <div className="flex min-h-10 items-center gap-3">
           <StatusPill severity="calm" label={R.done} />
-          <span className="min-w-0 flex-1 truncate text-sm text-ink-secondary line-through decoration-line-strong">
-            {item.title}
+          {/* C28: feito também mostra a central e o porquê — o gestor revisa o contexto do que fechou. */}
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="truncate text-sm text-ink-secondary line-through decoration-line-strong">{item.title}</span>
+            {item.centralName ? <span className="text-xs text-ink-secondary">{item.centralName}</span> : null}
+            <Context item={item} showCase={showCase} />
           </span>
           {state.nextOpen ? null : (
             <Button

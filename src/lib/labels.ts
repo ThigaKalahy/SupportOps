@@ -25,6 +25,9 @@ export const labels = {
     homeEmpty: "Nenhum combinado em aberto com você.",
     homeMore: "Ver todos os seus combinados",
     complete: "Concluir",
+    /** C27: o gestor que também é pessoa do time relata antes da daily, como os demais. */
+    preDaily: "Relatar para a daily",
+    preDailyHint: "Abre a sua tela de pré-daily, a mesma do time: relatar os seus combinados, criar e passar adiante.",
   },
   common: {
     save: "Salvar",
@@ -404,6 +407,8 @@ export const labels = {
   memberPortal: {
     title: "Seus combinados",
     signOut: "Sair",
+    /** C27: só para quem também tem as telas do gestor no time. */
+    managerSurface: "Telas do gestor",
     noMember: "Seu acesso ao portal não está ativo. Fale com o seu gestor.",
     noAccessTitle: "Sem acesso ao portal",
     open: {
@@ -1701,6 +1706,7 @@ export const labels = {
       reviewed: "Combinados revisados",
       created: "Combinados criados",
       afterDaily: "incluído depois da daily, às {time}",
+      beforeDaily: "criado antes da daily, às {time}",
       notes: "Notas",
       absent: "Ausentes",
       summary: "Resumo geral",
@@ -1943,6 +1949,23 @@ export const labels = {
   },
   /** P21 — Em observação (D24–D27). */
   watch: {
+    /** C27: chamados do Desk ligados à observação. */
+    tickets: {
+      title: "Chamados no Desk",
+      hint: "Opcional. Cole o link ou digite o número; Enter adiciona.",
+      kinds: { INTERNAL: "Desk interno", CLIENT: "Desk cliente" },
+      short: { INTERNAL: "interno", CLIENT: "cliente" },
+      placeholder: "Link ou número do chamado",
+      add: "Adicionar",
+      remove: "Tirar o chamado {ref}",
+      empty: "Nenhum.",
+      open: "Abrir o chamado {ref} no Desk",
+      added: "Chamado {ref} ligado à observação.",
+      removed: "Chamado tirado da observação.",
+      invalid: "Não reconheci o número do chamado. Cole o link do Desk ou digite só o número.",
+      notActive: "Só dá para mexer nos chamados de uma observação ativa.",
+      report: "{kind}: {refs}",
+    },
     /** C26: precisa de decisão gerencial. */
     decision: {
       mark: "Precisa de decisão gerencial",

@@ -50,3 +50,29 @@ export async function selectTeam(teamId: unknown): Promise<{ ok: false; error: s
   revalidatePath("/", "layout")
   redirect(surface === "member" ? MEMBER_HOME : MANAGER_HOME)
 }
+
+/**
+ * C27 — o gestor que também é pessoa do time (Rodolfo no Suporte) alterna entre as telas do
+ * gestor e a pré-daily (/me), no time ATIVO, sem trocar de time. "member" só vale quando o
+ * contexto do portal monta (pessoa ativa ligada à conta); "manager" só com TeamAccess de gestor
+ * ou leitura. O cookie é preferência do middleware; cada rota revalida (D30).
+ */
+export async function switchSurface(target: unknown): Promise<void> {
+  const user = await requireUser()
+  const store = await cookies()
+  const teamId = store.get(ACTIVE_TEAM_COOKIE)?.value
+  const wanted = target === "member" ? "member" : "manager"
+  // Sem acesso à superfície pedida: fica onde está (a rota de lá revalida de novo).
+  const stay = wanted === "member" ? MANAGER_HOME : MEMBER_HOME
+  if (!teamId) redirect(stay)
+  try {
+    if (wanted === "member") await memberContextFor(user.id, teamId)
+    else await teamContextFor(user.id, teamId)
+  } catch (error) {
+    if (error instanceof MemberAccessError || error instanceof TeamAccessError) redirect(stay)
+    throw error
+  }
+  store.set(SURFACE_COOKIE, wanted, ACTIVE_TEAM_COOKIE_OPTIONS)
+  revalidatePath("/", "layout")
+  redirect(wanted === "member" ? MEMBER_HOME : MANAGER_HOME)
+}
