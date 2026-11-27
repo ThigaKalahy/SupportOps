@@ -4,11 +4,11 @@ import { CENTRAL_NAME_MAX, centralSlug, cleanCentralName } from "../lib/centrals
 import { parseDisplayDate, todayBusinessDate } from "../lib/dates.ts"
 import { fill, labels } from "../lib/labels.ts"
 import { onlyManagerSeats, withManagerSeats } from "../lib/manager-seats.ts"
-import { nextStepSchema, ownAgreementSchema, ownCentralSchema, transferOwnSchema } from "../lib/validators/member-portal.ts"
+import { editOwnAgreementSchema, nextStepSchema, ownAgreementSchema, ownCentralSchema, transferOwnSchema } from "../lib/validators/member-portal.ts"
 
 import { db } from "./db.ts"
 import { getDailyLock, memberAudit, memberOwnScope, type MemberContext } from "./member-scope.ts"
-import { moveAgreementEvents, recordTimelineEvents, timelineEventFor } from "./timeline.ts"
+import { moveAgreementEvents, recordTimelineEvents, syncTimelineContent, timelineEventFor } from "./timeline.ts"
 
 /**
  * C14/C16 — o colaborador CRIA os próprios combinados (decisão do usuário em 20/10/2026,
@@ -232,4 +232,42 @@ export async function transferOwnAgreement(ctx: MemberContext, input: unknown): 
     throw error
   }
   return { ok: true, name: to.preferredName }
+}
+
+/**
+ * C29: corrige o próprio combinado aberto criado no portal — título e cliente. Com o módulo
+ * de centrais desligado, o cliente fica como está. Fora do horário da daily (D43).
+ */
+export async function updateOwnAgreement(ctx: MemberContext, input: unknown): Promise<OwnAgreementResult> {
+  const parsed = editOwnAgreementSchema.safeParse(input)
+  if (!parsed.success) return errorsOf(parsed.error.issues)
+  const { agreementId, title } = parsed.data
+  const own = await db.agreement.findFirst({
+    where: { ...memberOwnScope(ctx), id: agreementId, origin: "MEMBER", deletedAt: null, status: { in: ["OPEN", "IN_PROGRESS"] } },
+    select: { id: true, title: true, centralId: true },
+  })
+  if (!own) return { ok: false, error: M.validation.notEditable }
+  const centralId = (await centralsOn(ctx.teamId)) ? await checkCentral(ctx, parsed.data.centralId) : own.centralId
+  if (centralId === undefined) return { ok: false, error: labels.validation.generic, fieldErrors: { centralId: labels.validation.generic } }
+  if (title === own.title && centralId === own.centralId) return { ok: true, id: own.id }
+  try {
+    await db.$transaction(async (tx) => {
+      if ((await getDailyLock(ctx.teamId, tx)).locked) throw new PortalLockedError()
+      const changed = await tx.agreement.updateMany({
+        where: { ...memberOwnScope(ctx), id: own.id, origin: "MEMBER", deletedAt: null, status: { in: ["OPEN", "IN_PROGRESS"] } },
+        data: { title, centralId },
+      })
+      if (changed.count !== 1) throw new Error("Combinado alterado durante a edição")
+      await syncTimelineContent(tx, { teamId: ctx.teamId }, { kind: "agreement", id: own.id }, { title }, "AGREEMENT")
+      await memberAudit(
+        ctx,
+        { action: "member.agreement.update", entity: "Agreement", entityId: own.id, before: { title: own.title, centralId: own.centralId }, after: { title, centralId } },
+        tx,
+      )
+    })
+  } catch (error) {
+    if (error instanceof PortalLockedError) return { ok: false, error: M.locked.refused }
+    throw error
+  }
+  return { ok: true, id: own.id }
 }

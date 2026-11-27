@@ -483,6 +483,14 @@ export const labels = {
       add: "Adicionar",
       added: "Combinado adicionado.",
     },
+    /** C29: corrigir o combinado que ela mesma criou no portal (o que vai fazer e o cliente). */
+    edit: {
+      action: "Editar",
+      hint: "Corrige o que você escreveu e o cliente. O prazo continua o mesmo.",
+      save: "Salvar",
+      cancel: "Cancelar",
+      saved: "Combinado atualizado.",
+    },
     locked: {
       banner: "A daily está acontecendo agora. Seus combinados estão travados até ela ser registrada.",
       refused: "A daily está acontecendo agora: não dá para salvar até ela ser registrada.",
@@ -496,6 +504,7 @@ export const labels = {
       notOpen: "Este combinado não está mais em aberto.",
       notFound: "Não encontrado.",
       dueInPast: "O prazo não pode ser no passado.",
+      notEditable: "Só dá para editar o combinado que você criou aqui, enquanto ele estiver em aberto.",
     },
   },
   /** Férias (C4): período com início e fim; "de férias" é derivado da data. */

@@ -6,8 +6,9 @@ import { labels } from "../labels.ts"
 /**
  * Escrita do colaborador (P26). O MESMO schema valida o portal (cliente) e a action.
  * Datas em "DD/MM/AAAA". O colaborador relata os próprios combinados e cria novos (C14);
- * desde o C24, passa o próprio combinado para alguém do time, com o motivo. Nunca muda
- * prazo, status ou título de combinado existente.
+ * desde o C24, passa o próprio combinado para alguém do time, com o motivo; desde o C29,
+ * corrige o título e o cliente do combinado que ELA criou no portal. Nunca muda prazo nem
+ * status de combinado existente.
  */
 
 const v = labels.validation
@@ -56,6 +57,13 @@ export type OwnAgreementInput = z.input<typeof ownAgreementSchema>
 
 /** C16: próximo passo depois de um Feito — herda do combinado de origem; a central é trocável. */
 export const nextStepSchema = ownAgreementSchema.extend({ agreementId: z.string().min(1).max(40) })
+
+/** C29: corrigir o próprio combinado criado no portal — o que vai fazer e o cliente. Prazo não. */
+export const editOwnAgreementSchema = z.object({
+  agreementId: z.string().min(1).max(40),
+  title: z.string().trim().min(3, v.tooShort).max(160, v.tooLong),
+  centralId: z.string().max(40).default(""),
+})
 
 /** C16: central pelo nome digitado (a existente pelo nome normalizado, ou uma nova). */
 export const ownCentralSchema = z.object({ name: z.string().max(240) })

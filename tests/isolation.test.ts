@@ -467,10 +467,14 @@ describe("estrutural: portal do colaborador isolado (D38) — protege o futuro",
     for (const m of reads.filter((r) => r[1] === "teamMember")) {
       assert.match(callBody(code, (m.index ?? 0) + m[0].length - 1), /select:\s*\{\s*id: true, preferredName: true\s*\}/, "da pessoa, só id e nome")
     }
-    // C24: a troca só move combinado da própria pessoa, depois do travamento.
-    const update = code.indexOf("agreement.updateMany(")
-    assert.ok(update > -1 && code.lastIndexOf("getDailyLock(", update) > code.indexOf("export async function transferOwnAgreement"), "travamento antes de trocar")
-    assert.match(callBody(code, update + "agreement.updateMany".length), /memberOwnScope\(ctx\)/, "só o próprio combinado muda de mão")
+    // C24/C29: a troca e a correção só mudam combinado da própria pessoa, depois do travamento.
+    const updates = [...code.matchAll(/agreement\.updateMany\(/g)].map((m) => m.index ?? 0)
+    assert.equal(updates.length, 2, "a troca (C24) e a correção (C29)")
+    for (const update of updates) {
+      const fn = code.lastIndexOf("export async function", update)
+      assert.ok(code.lastIndexOf("getDailyLock(", update) > fn, "travamento antes de mudar")
+      assert.match(callBody(code, update + "agreement.updateMany".length), /memberOwnScope\(ctx\)/, "só o próprio combinado")
+    }
     for (const m of reads.filter((r) => r[1] === "agreement")) {
       assert.match(callBody(code, (m.index ?? 0) + m[0].length - 1), /memberOwnScope\(ctx\)/, "combinado lido só da própria pessoa")
     }

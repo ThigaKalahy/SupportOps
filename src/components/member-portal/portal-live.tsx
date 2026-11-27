@@ -10,6 +10,7 @@ import {
   ensureMemberCentral,
   pollPortalState,
   transferMyAgreement,
+  updateMyAgreement,
   upsertSelfReport,
 } from "@/actions/member-portal"
 import { DueCell } from "@/components/agreements/agreements-table"
@@ -400,8 +401,84 @@ function ReportRow({
       ) : null}
       {nextAdded && !error ? <p role="status" className="text-xs text-calm">{L.next.added}</p> : null}
       {error ? <p role="alert" className="text-xs text-overdue">{error}</p> : null}
-      {showControls && !editing ? <TransferOwn agreement={agreement} colleagues={colleagues} onLocked={onLocked} onTransferred={onTransferred} /> : null}
+      {showControls && !editing ? (
+        <div className="flex flex-wrap items-start gap-x-4">
+          {agreement.editable ? <EditOwn agreement={agreement} centrals={centrals} onLocked={onLocked} /> : null}
+          <TransferOwn agreement={agreement} colleagues={colleagues} onLocked={onLocked} onTransferred={onTransferred} />
+        </div>
+      ) : null}
     </li>
+  )
+}
+
+/**
+ * C29: corrigir o combinado que ela criou no portal — o que vai fazer e o cliente. O prazo
+ * não muda aqui (quem move prazo é a daily).
+ */
+function EditOwn({ agreement, centrals, onLocked }: { agreement: MyOpenAgreement; centrals: CentralField; onLocked: () => void }) {
+  const E = L.edit
+  const router = useRouter()
+  const [open, setOpen] = React.useState(false)
+  const [title, setTitle] = React.useState(agreement.title)
+  const [centralId, setCentralId] = React.useState(agreement.central?.id ?? "")
+  const [error, setError] = React.useState<string | null>(null)
+  const [saved, setSaved] = React.useState(false)
+  const [pending, startTransition] = React.useTransition()
+
+  if (!open) {
+    return (
+      <span className="flex flex-wrap items-center gap-x-3">
+        <button
+          type="button"
+          className="min-h-11 text-xs text-ink-secondary underline-offset-2 hover:text-ink hover:underline"
+          onClick={() => (setTitle(agreement.title), setCentralId(agreement.central?.id ?? ""), setSaved(false), setOpen(true))}
+        >
+          {E.action}
+        </button>
+        {saved ? <span role="status" className="text-xs text-calm">{E.saved}</span> : null}
+      </span>
+    )
+  }
+
+  function submit(event: React.FormEvent) {
+    event.preventDefault()
+    setError(null)
+    startTransition(async () => {
+      const result = await updateMyAgreement({ agreementId: agreement.id, title, centralId })
+      if (!result.ok) {
+        if (result.error === L.locked.refused) onLocked()
+        return setError(("fieldErrors" in result && (result.fieldErrors?.title ?? result.fieldErrors?.centralId)) || result.error)
+      }
+      setOpen(false)
+      setSaved(true)
+      router.refresh()
+    })
+  }
+
+  return (
+    <form onSubmit={submit} className="flex basis-full flex-col gap-2 rounded-lg border border-line bg-surface-sunken/60 p-3">
+      <p className="text-xs text-ink-secondary">{E.hint}</p>
+      <Input
+        value={title}
+        maxLength={160}
+        autoComplete="off"
+        autoFocus
+        placeholder={L.create.titleField}
+        aria-label={L.create.titleField}
+        className="min-h-11"
+        onChange={(e) => setTitle(e.target.value)}
+      />
+      <PortalCentral field={centrals} value={centralId} onChange={setCentralId} label={labels.centrals.field} />
+      {error ? <p role="alert" className="text-xs text-overdue">{error}</p> : null}
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="secondary" className="min-h-11" disabled={pending} onClick={() => (setOpen(false), setError(null))}>
+          {E.cancel}
+        </Button>
+        <Button type="submit" className="min-h-11" loading={pending} disabled={title.trim().length < 3}>
+          {E.save}
+        </Button>
+      </div>
+    </form>
   )
 }
 
@@ -453,7 +530,7 @@ function TransferOwn({
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-2 rounded-lg border border-line bg-surface-sunken/60 p-3">
+    <form onSubmit={submit} className="flex basis-full flex-col gap-2 rounded-lg border border-line bg-surface-sunken/60 p-3">
       <p className="text-xs text-ink-secondary">{X.hint}</p>
       <Select value={memberId} onValueChange={setMemberId}>
         <SelectTrigger aria-label={`${X.to}: ${agreement.title}`} className="min-h-11 w-full">

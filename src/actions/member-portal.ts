@@ -6,6 +6,7 @@ import {
   createOwnAgreement,
   ensureOwnCentral,
   transferOwnAgreement,
+  updateOwnAgreement,
   type OwnAgreementResult,
   type OwnCentralResult,
   type OwnTransferResult,
@@ -22,7 +23,8 @@ import { getMyPortalState, type MyPortalState } from "../server/queries/member-p
  * do colaborador (`requireMemberContext`) e entrega ao núcleo — src/server/member-portal.ts
  * (relato) ou src/server/member-agreements.ts (criar o próprio combinado, C14) —, que confere
  * o travamento antes de escrever (D43). Só estas escrevem: relato, combinado novo, próximo
- * passo, central nova e, desde o C24, passar o próprio combinado para alguém do time.
+ * passo, central nova, desde o C24 passar o próprio combinado para alguém do time e, desde
+ * o C29, corrigir o título e o cliente do combinado que ela criou no portal.
  */
 
 type PortalResult = MemberWriteResult | OwnAgreementResult | OwnCentralResult | OwnTransferResult | ScrumMasterDrawResult | { ok: true } | { ok: false; error: string; fieldErrors?: Record<string, string> }
@@ -55,6 +57,11 @@ export async function createAgreement(input: unknown): Promise<OwnAgreementResul
 /** C16: próximo passo depois de um Feito — combinado novo dele, com as heranças do de origem. */
 export async function createNextStepAgreement(input: unknown): Promise<OwnAgreementResult> {
   return asMember((ctx) => createNextStep(ctx, input))
+}
+
+/** C29: corrige o título e o cliente do próprio combinado criado no portal. */
+export async function updateMyAgreement(input: unknown): Promise<OwnAgreementResult> {
+  return asMember((ctx) => updateOwnAgreement(ctx, input))
 }
 
 /** C24: passa o próprio combinado para outra pessoa do time, com o motivo (registrado). */

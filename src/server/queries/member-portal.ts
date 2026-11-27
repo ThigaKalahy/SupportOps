@@ -35,6 +35,8 @@ export interface MyOpenAgreement {
   priority: AgreementPriority
   /** Cliente do combinado (P19), quando há. O próximo passo herda. */
   central: { id: string; name: string } | null
+  /** C29: nasceu no portal (origem Colaborador) — ela corrige o título e o cliente. */
+  editable: boolean
   deadline: DeadlineSeverity
   /** Quantas vezes o prazo foi estendido numa daily. */
   reschedules: number
@@ -54,6 +56,7 @@ export async function getMyOpenAgreements(ctx: MemberContext): Promise<MyOpenAgr
       originalDueDate: true,
       dueDate: true,
       priority: true,
+      origin: true,
       central: { select: { id: true, name: true } },
       _count: { select: { checkins: { where: { teamId: ctx.teamId, newDueDate: { not: null } } } } },
       selfReports: {
@@ -73,6 +76,7 @@ export async function getMyOpenAgreements(ctx: MemberContext): Promise<MyOpenAgr
       dueDate: a.dueDate,
       priority: a.priority,
       central: a.central,
+      editable: a.origin === "MEMBER",
       deadline: deadlineSeverity(a.dueDate, { today }),
       reschedules: a._count.checkins,
       pendingReport: report
