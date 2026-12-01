@@ -615,7 +615,8 @@ export async function getDailyOpening(ctx: TeamContext, date: Date) {
       select: { id: true, date: true, openedAt: true, openedByUserId: true, openedBy: { select: { name: true } } },
     }),
     db.daily.findFirst({ where: { ...scope, status: "CLOSED", date }, select: { id: true } }),
-    db.agreementSelfReport.findMany({ where: { ...scope, dailyId: null }, distinct: ["memberId"], select: { memberId: true } }),
+    // "N de M pessoas": o relato do lugar de gestor (C30, pela extensão) não conta — ele não é pessoa do time.
+    db.agreementSelfReport.findMany({ where: { ...scope, dailyId: null, member: { managerUserId: null } }, distinct: ["memberId"], select: { memberId: true } }),
     db.memberProposal.count({ where: { ...scope, status: "PENDING" } }),
     db.teamMember.count({ where: { ...scope, status: { in: ["ACTIVE", "OFFBOARDING"] } } }),
   ])

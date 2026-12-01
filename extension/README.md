@@ -1,15 +1,16 @@
 # Manager Ops no Chrome
 
 Extensão que mostra os combinados de cada pessoa no Chrome: o número no ícone conta o que venceu
-e o que vence hoje, e o clique abre a lista com "Feito" (colaborador) ou "Concluir" (gestor) e
-"Novo combinado".
+e o que vence hoje, e o clique abre a lista com Feito, Parcial e Não feito em cada combinado, o
+"Próximo passo" depois do Feito e "Novo combinado".
 
 - Usa o login do próprio site: quem está logado no Manager Ops no mesmo Chrome já vê os seus
   combinados. A extensão não pede nem guarda senha.
 - Mostra o time ativo no site. Para ver outro time, troque de time no Manager Ops.
-- O colaborador vê só os próprios combinados; o "Feito" vai como relato, e a daily confirma.
-  Durante a daily, fica só leitura.
-- O gestor vê os combinados que estão com ele (os mesmos de "Seus combinados" na home).
+- O colaborador vê só os próprios combinados; Feito, Parcial e Não feito vão como relato (Parcial
+  e Não feito pedem o que impediu), e a daily confirma. Durante a daily, fica só leitura.
+- O gestor vê os combinados que estão com ele (os mesmos de "Seus combinados" na home): o Feito
+  conclui na hora; Parcial e Não feito vão como relato para a daily.
 - Nenhum aviso salta na tela: o lembrete é o número no ícone, atualizado a cada 5 minutos.
 
 ## Instalar (piloto, à mão)

@@ -60,9 +60,28 @@ describe("C30 — a porta da extensão", () => {
     assert.match(body, /memberId: mine\.memberId/)
   })
 
+  test("Parcial / Não feito: relato (a daily decide); o do gestor só no combinado dele, fora da daily", () => {
+    const src = read("src", "server", "extension-manager.ts")
+    const body = src.slice(src.indexOf("export async function managerReportOwn"), src.indexOf("export async function managerUndoReport"))
+    assert.match(body, /selfReportSchema\.safeParse/, "mesmo schema do portal (impeditivo obrigatório)")
+    assert.match(body, /data\.outcome === "DONE"/, "o Feito do gestor conclui por outra porta")
+    assert.ok(body.indexOf("ownAgreement(ctx") < body.indexOf("$transaction("), "só o combinado dele")
+    assert.ok(body.indexOf("dailyLocked(ctx, tx)") < body.indexOf("agreementSelfReport.create"), "travamento conferido na transação, antes de escrever")
+    assert.doesNotMatch(body, /dueDate:/, "o prazo não muda fora da daily (D12)")
+    assert.match(read("src", "server", "extension-member.ts"), /upsertSelfReportCore\(ctx, \{ agreementId, \.\.\.input \}\)/)
+  })
+
+  test("próximo passo: núcleo do portal para o colaborador; do gestor, só a partir do combinado dele", () => {
+    assert.match(read("src", "server", "extension-member.ts"), /createNextStep\(ctx,/)
+    const src = read("src", "server", "extension-manager.ts")
+    const body = src.slice(src.indexOf("export async function managerNextStep"))
+    assert.ok(body.indexOf("notYours") < body.indexOf("createAgreementRecord("))
+    assert.match(body, /status: "ACTIVE"/, "observação herdada só se continua ativa")
+  })
+
   test("o número do ícone conta vencidos e de hoje, fora os já relatados como feitos", () => {
     const a = (over: Partial<ExtensionAgreement>): ExtensionAgreement => ({
-      id: "x", title: "t", central: null, due: "01/12/2026", dueLabel: "", tone: "neutral", overdue: false, today: false, reported: null, ...over,
+      id: "x", title: "t", central: null, due: "01/12/2026", dueLabel: "", tone: "neutral", overdue: false, today: false, reported: null, blocker: null, ...over,
     })
     assert.deepEqual(countsOf([a({ overdue: true }), a({ today: true }), a({ today: true, reported: "DONE" }), a({ overdue: true, reported: "PARTIAL" }), a({})]), { overdue: 2, today: 1 })
   })
@@ -90,7 +109,16 @@ describe("C30 — a extensão", () => {
     assert.match(read("extension", "shared.js"), /"x-manager-ops-extension": "1"/)
   })
 
-  test("Enter no título não grava o combinado (vai para o prazo)", () => {
-    assert.match(read("extension", "popup.js"), /if \(event\.key === "Enter"\) \{\s*event\.preventDefault\(\)\s*due\.focus\(\)/)
+  test("Enter no título não grava o combinado nem o próximo passo (vai para o prazo)", () => {
+    const matches = read("extension", "popup.js").match(/if \(event\.key === "Enter"\) \{\s*event\.preventDefault\(\)\s*due\.focus\(\)/g) ?? []
+    assert.equal(matches.length, 2)
+  })
+
+  test("Feito, Parcial e Não feito na linha; Parcial e Não feito pedem o impeditivo", () => {
+    const popup = read("extension", "popup.js")
+    assert.match(popup, /\["DONE", \(\) => T\.done\][\s\S]*\["PARTIAL", \(\) => T\.partial\][\s\S]*\["NOT_DONE", \(\) => T\.notDone\]/)
+    assert.match(popup, /\/report`/)
+    assert.match(popup, /\/next`/)
+    assert.match(popup, /text\.value\.trim\(\)\.length < 3/)
   })
 })

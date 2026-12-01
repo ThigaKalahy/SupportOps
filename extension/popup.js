@@ -2,8 +2,8 @@ import { call, paintBadge, serverUrl } from "./shared.js"
 import { T } from "./strings.js"
 
 /**
- * Painel da extensão: os combinados da pessoa no time ativo do site, "Feito"/"Concluir" e
- * "Novo combinado". Todo texto vindo do servidor entra por textContent (nunca HTML). Avisos
+ * Painel da extensão: os combinados da pessoa no time ativo do site, com Feito / Parcial / Não
+ * feito (Parcial e Não feito pedem o impeditivo), o próximo passo depois do Feito e "Novo combinado". Todo texto vindo do servidor entra por textContent (nunca HTML). Avisos
  * ficam dentro do painel — nada de alert/confirm nem notificação do sistema.
  */
 
@@ -73,7 +73,18 @@ async function load() {
   render(view(state))
 }
 
+let current = null
+/** Formulário aberto na linha: { id, outcome } (Parcial / Não feito). */
+let expanded = null
+/** Próximo passo oferecido depois do Feito: { id, title }. */
+let nextFor = null
+
+function rerender() {
+  if (current) render(view(current))
+}
+
 function view(state) {
+  current = state
   const writes = state.canWrite && !state.locked
   const parts = []
   if (state.locked) parts.push(el("p", { class: "banner", role: "status" }, T.locked))
@@ -82,6 +93,7 @@ function view(state) {
     parts.push(el("p", { class: flash.ok ? "ok" : "error", role: flash.ok ? "status" : "alert" }, flash.text))
     flash = null
   }
+  if (writes && nextFor) parts.push(nextStepForm(nextFor))
 
   const { overdue, today } = state.counts
   parts.push(
@@ -95,10 +107,16 @@ function view(state) {
   parts.push(el("h2", {}, T.listTitle))
   if (!state.agreements.length) parts.push(el("p", { class: "muted" }, T.empty))
   else parts.push(el("ul", { class: "list" }, state.agreements.map((a) => row(a, state, writes))))
-  if (writes && state.surface === "member") parts.push(el("p", { class: "muted" }, T.memberHint))
+  if (writes) parts.push(el("p", { class: "muted" }, state.surface === "member" ? T.memberHint : T.managerHint))
   if (writes) parts.push(createForm())
   return parts
 }
+
+const OUTCOMES = [
+  ["DONE", () => T.done],
+  ["PARTIAL", () => T.partial],
+  ["NOT_DONE", () => T.notDone],
+]
 
 function row(a, state, writes) {
   const reported = a.reported === "DONE" ? T.reportedDone : a.reported === "PARTIAL" ? T.reportedPartial : a.reported === "NOT_DONE" ? T.reportedNotDone : null
@@ -107,27 +125,168 @@ function row(a, state, writes) {
     { class: `item${a.reported === "DONE" ? " reported" : ""}` },
     el("span", { class: "t" }, a.title),
     el("span", { class: "row" }, el("span", { class: `due ${a.tone}` }, a.dueLabel), a.central ? el("span", {}, a.central) : null, reported ? el("span", {}, reported) : null),
+    a.blocker ? el("span", { class: "blocker" }, a.blocker) : null,
   )
-  let action = null
-  if (writes) {
-    if (a.reported === "DONE") action = el("button", { type: "button", class: "link", onclick: (e) => act(e.currentTarget, "DELETE", a.id) }, T.undo)
-    else {
-      const member = state.surface === "member"
-      action = el(
-        "button",
-        { type: "button", class: "btn", "aria-label": member ? T.doneAria(a.title) : T.completeAria(a.title), onclick: (e) => act(e.currentTarget, "POST", a.id) },
-        member ? T.done : T.complete,
-      )
-    }
+  if (!writes) return el("li", {}, info)
+
+  const actions = []
+  if (a.reported === "DONE") {
+    // Só o colaborador chega aqui: o Feito do gestor conclui e o combinado sai da lista.
+    actions.push(el("button", { type: "button", class: "btn", onclick: () => openNext(a) }, T.nextStep))
+    actions.push(el("button", { type: "button", class: "link", onclick: (e) => undo(e.currentTarget, a.id) }, T.undo))
+  } else {
+    const group = el(
+      "div",
+      { class: "outcomes", role: "group", "aria-label": T.outcomeAria(a.title) },
+      OUTCOMES.map(([outcome, label]) =>
+        el(
+          "button",
+          {
+            type: "button",
+            class: `seg ${outcome.toLowerCase()}`,
+            "aria-pressed": String(a.reported === outcome || (expanded && expanded.id === a.id && expanded.outcome === outcome)),
+            onclick: (e) => choose(e.currentTarget, a, outcome),
+          },
+          label(),
+        ),
+      ),
+    )
+    actions.push(group)
+    if (a.reported) actions.push(el("button", { type: "button", class: "link", onclick: (e) => undo(e.currentTarget, a.id) }, T.undo))
   }
-  return el("li", {}, info, action)
+  const li = el("li", {}, info, el("div", { class: "actions" }, actions))
+  if (expanded && expanded.id === a.id) li.append(reportForm(a, expanded.outcome, state.reasons))
+  return li
 }
 
-async function act(button, method, id) {
+async function choose(button, a, outcome) {
+  if (outcome === "DONE") {
+    button.disabled = true
+    const result = await call(`/api/ext/agreements/${encodeURIComponent(a.id)}/done`, { method: "POST" })
+    if (!result.ok) {
+      flash = { ok: false, text: result.error }
+      return load()
+    }
+    expanded = null
+    nextFor = { id: a.id, title: a.title }
+    flash = { ok: true, text: current && current.surface === "manager" ? T.completed : T.reportedOk }
+    return load()
+  }
+  // Clicar de novo no desfecho aberto fecha o formulário.
+  expanded = expanded && expanded.id === a.id && expanded.outcome === outcome ? null : { id: a.id, outcome }
+  rerender()
+  if (expanded) document.getElementById("blocker-text")?.focus()
+}
+
+async function undo(button, id) {
   button.disabled = true
-  const result = await call(`/api/ext/agreements/${encodeURIComponent(id)}/done`, { method })
+  const result = await call(`/api/ext/agreements/${encodeURIComponent(id)}/done`, { method: "DELETE" })
   if (!result.ok) flash = { ok: false, text: result.error }
+  if (nextFor && nextFor.id === id) nextFor = null
   await load()
+}
+
+function openNext(a) {
+  nextFor = { id: a.id, title: a.title }
+  rerender()
+  document.getElementById("next-title")?.focus()
+}
+
+function reportForm(a, outcome, reasons) {
+  const text = el("input", { id: "blocker-text", type: "text", maxlength: 300, autocomplete: "off", placeholder: T.blockerField, "aria-label": T.blockerField, value: a.reported === outcome ? a.blocker ?? "" : "" })
+  const reason = el("select", { "aria-label": T.reasonField }, el("option", { value: "" }, T.reasonField), reasons.map((r) => el("option", { value: r.id }, r.label)))
+  const due = el("input", { type: "text", inputmode: "numeric", maxlength: 10, autocomplete: "off", placeholder: T.suggestedField, "aria-label": T.suggestedField })
+  due.addEventListener("input", () => (due.value = maskDate(due.value)))
+  const submit = el("button", { type: "submit", class: "btn primary" }, T.save)
+  const cancel = el("button", { type: "button", class: "link", onclick: () => ((expanded = null), rerender()) }, T.cancel)
+  const error = el("p", { class: "error", role: "alert", hidden: true })
+  const form = el(
+    "form",
+    { class: "sub" },
+    el("span", { class: "sub-title" }, outcome === "PARTIAL" ? T.partialTitle : T.notDoneTitle),
+    text,
+    reasons.length ? reason : null,
+    due,
+    el("div", { class: "inline end" }, cancel, submit),
+    error,
+  )
+  form.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault()
+      expanded = null
+      rerender()
+    }
+  })
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault()
+    if (text.value.trim().length < 3) {
+      error.textContent = T.blockerRequired
+      error.hidden = false
+      return text.focus()
+    }
+    submit.disabled = true
+    error.hidden = true
+    const result = await call(`/api/ext/agreements/${encodeURIComponent(a.id)}/report`, {
+      method: "POST",
+      body: { outcome, blockerText: text.value, blockerReasonId: reason.value, suggestedDueDate: due.value },
+    })
+    submit.disabled = false
+    if (!result.ok) {
+      const fields = (result.data && result.data.fieldErrors) || {}
+      error.textContent = fields.blockerText || fields.suggestedDueDate || result.error
+      error.hidden = false
+      return
+    }
+    expanded = null
+    flash = { ok: true, text: T.reportedOk }
+    await load()
+  })
+  return form
+}
+
+function nextStepForm(origin) {
+  const title = el("input", { id: "next-title", type: "text", maxlength: 160, autocomplete: "off", placeholder: T.nextField, "aria-label": T.nextField })
+  const due = el("input", { type: "text", inputmode: "numeric", maxlength: 10, autocomplete: "off", placeholder: T.dueField, "aria-label": T.dueField, value: todayText() })
+  due.addEventListener("input", () => (due.value = maskDate(due.value)))
+  const submit = el("button", { type: "submit", class: "btn primary" }, T.add)
+  const skip = el("button", { type: "button", class: "link", onclick: () => ((nextFor = null), rerender()) }, T.notNow)
+  const error = el("p", { class: "error", role: "alert", hidden: true })
+  // Enter no título vai para o prazo, não grava (como no combinado novo).
+  title.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault()
+      due.focus()
+      due.select()
+    }
+  })
+  const form = el(
+    "form",
+    { class: "card" },
+    el("h2", {}, T.nextTitle),
+    el("p", { class: "muted" }, T.nextOf(origin.title)),
+    title,
+    el("div", { class: "inline" }, due, submit),
+    el("div", { class: "inline end" }, skip),
+    error,
+  )
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault()
+    if (title.value.trim().length < 3) return title.focus()
+    submit.disabled = true
+    error.hidden = true
+    const result = await call(`/api/ext/agreements/${encodeURIComponent(origin.id)}/next`, { method: "POST", body: { title: title.value, dueDate: due.value } })
+    submit.disabled = false
+    if (!result.ok) {
+      const fields = (result.data && result.data.fieldErrors) || {}
+      error.textContent = fields.title || fields.dueDate || result.error
+      error.hidden = false
+      return
+    }
+    nextFor = null
+    flash = { ok: true, text: T.nextAdded }
+    await load()
+  })
+  return form
 }
 
 function createForm() {

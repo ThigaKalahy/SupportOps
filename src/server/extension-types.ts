@@ -21,8 +21,10 @@ export interface ExtensionAgreement {
   overdue: boolean
   /** Vence hoje. */
   today: boolean
-  /** Colaborador: o relato ainda não capturado por uma daily. Gestor: sempre null. */
+  /** O relato ainda não capturado por uma daily (o gestor relata Parcial/Não feito; o Feito dele conclui). */
   reported: "DONE" | "PARTIAL" | "NOT_DONE" | null
+  /** O impeditivo do relato Parcial/Não feito, quando há. */
+  blocker: string | null
 }
 
 export interface ExtensionState {
@@ -37,6 +39,22 @@ export interface ExtensionState {
   counts: { overdue: number; today: number }
   /** Onde abrir no site. */
   home: "/me" | "/"
+  /** Motivos de impeditivo ativos do time, para o relato Parcial / Não feito. */
+  reasons: { id: string; label: string }[]
+}
+
+/** Relato Parcial / Não feito pela extensão (o Feito tem a própria porta). */
+export interface ExtensionReportInput {
+  outcome: unknown
+  blockerText: unknown
+  blockerReasonId: unknown
+  suggestedDueDate: unknown
+}
+
+/** Combinado novo ou próximo passo: o que vai fazer e o prazo (vazio = hoje). */
+export interface ExtensionAgreementInput {
+  title: unknown
+  dueDate: unknown
 }
 
 export function toneOf(deadline: DeadlineSeverity): ExtensionTone {
