@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Manager Ops",
+  "short_name": "Manager Ops",
+  "description": "Seus combinados do Manager Ops no Chrome: o que vence hoje e o que venceu, no ícone e num clique.",
+  "version": "0.1.0",
+  "icons": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
+  "action": {
+    "default_title": "Manager Ops",
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icons/icon-16.png", "32": "icons/icon-32.png" }
+  },
+  "options_ui": { "page": "options.html", "open_in_tab": false },
+  "background": { "service_worker": "background.js", "type": "module" },
+  "permissions": ["alarms", "storage"],
+  "host_permissions": ["https://managerops-omega.vercel.app/*", "http://localhost:3000/*"]
+}

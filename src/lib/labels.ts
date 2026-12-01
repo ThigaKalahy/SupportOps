@@ -2978,6 +2978,16 @@ export const labels = {
     /** Degrau "laranja" da escala graduada (attention + strong). */
     attentionStrong: "Atenção forte",
   },
+  /** C30: respostas da entrada da extensão do Chrome (/api/ext). A tela da extensão tem os próprios textos. */
+  extension: {
+    signedOut: "Entre no Manager Ops neste Chrome para ver seus combinados.",
+    chooseTeam: "Abra o Manager Ops e escolha o time.",
+    noSeat: "Você ainda não recebe combinados neste time.",
+    refused: "Pedido recusado.",
+    notYours: "Este combinado não está com você.",
+    failed: "Não foi possível concluir. Tente de novo.",
+    dueOn: "Prazo {date}",
+  },
   deadline: {
     noDueDate: "Sem prazo",
     onTrack: "Em dia",

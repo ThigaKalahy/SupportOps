@@ -268,7 +268,7 @@ export const MY_AGREEMENTS_LIMIT = 8
  * também é pessoa do time, a própria pessoa (`userId`). Sem nenhum dos dois, null (o bloco
  * não aparece). Prazo mais próximo primeiro, com a severidade graduada.
  */
-export async function getMyAgreements(ctx: TeamContext, today = todayBusinessDate()) {
+export async function getMyAgreements(ctx: TeamContext, today = todayBusinessDate(), limit = MY_AGREEMENTS_LIMIT) {
   const owner = await db.teamMember.findFirst({
     where: { ...teamScope(ctx), ...withManagerSeats, status: { not: "INACTIVE" }, OR: [{ managerUserId: ctx.userId }, { userId: ctx.userId }] },
     // Pessoa do time vem antes do lugar de gestor (quem é as duas coisas recebe como pessoa).
@@ -281,7 +281,7 @@ export async function getMyAgreements(ctx: TeamContext, today = todayBusinessDat
     db.agreement.findMany({
       where,
       orderBy: [{ dueDate: "asc" }, { createdAt: "asc" }],
-      take: MY_AGREEMENTS_LIMIT,
+      take: limit,
       select: { id: true, title: true, dueDate: true, central: { select: { name: true } } },
     }),
     db.agreement.count({ where }),

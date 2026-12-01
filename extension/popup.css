@@ -1,0 +1,87 @@
+/* Tokens do Manager Ops (DESIGN.md): tema claro, sem sombra, sem gradiente, sem emoji. */
+:root {
+  --canvas: #fbfbfc;
+  --surface: #ffffff;
+  --surface-sunken: #f4f5f7;
+  --ink: #16181d;
+  --ink-secondary: #5c6270;
+  --line: #e4e6eb;
+  --line-strong: #cdd1d9;
+  --accent: #2c4a7c;
+  --calm: #487756;
+  --attention: #94650c;
+  --attention-wash: #fbf3e2;
+  --attention-strong: #9e4f14;
+  --overdue: #a33a32;
+  --overdue-wash: #faecea;
+}
+
+* {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(92, 98, 112, 0.28) transparent;
+}
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: rgba(92, 98, 112, 0.25);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  border-radius: 99px;
+}
+::-webkit-scrollbar-thumb:hover { background: rgba(92, 98, 112, 0.45); background-clip: padding-box; }
+::-webkit-scrollbar-corner { background: transparent; }
+
+html, body { margin: 0; background: var(--canvas); color: var(--ink); }
+body {
+  width: 360px;
+  font: 13px/1.45 "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  display: flex;
+  flex-direction: column;
+  max-height: 580px;
+}
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+.head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 12px 16px 8px; border-bottom: 1px solid var(--line); }
+.brand { font-weight: 600; }
+.meta { font: 500 11px/1.3 "IBM Plex Mono", ui-monospace, monospace; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+main { flex: 1; overflow-y: auto; padding: 12px 16px; display: flex; flex-direction: column; gap: 12px; }
+.foot { border-top: 1px solid var(--line); padding: 8px 16px; display: flex; justify-content: space-between; }
+
+.muted { color: var(--ink-secondary); font-size: 12px; margin: 0; }
+.banner { margin: 0; padding: 8px 12px; border: 1px solid var(--attention); background: var(--attention-wash); color: var(--attention); border-radius: 6px; font-size: 12px; }
+.error { margin: 0; color: var(--overdue); font-size: 12px; }
+.ok { margin: 0; color: var(--calm); font-size: 12px; }
+.summary { margin: 0; font-size: 12px; color: var(--ink-secondary); }
+.summary strong { color: var(--overdue); font-weight: 600; }
+
+h2 { margin: 0; font: 500 11px/1.3 "IBM Plex Mono", ui-monospace, monospace; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-secondary); }
+
+ul.list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+ul.list li { display: flex; align-items: flex-start; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+ul.list li:last-child { border-bottom: 0; }
+.item { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.item .t { font-weight: 500; overflow-wrap: anywhere; }
+.item.reported .t { color: var(--ink-secondary); text-decoration: line-through; text-decoration-color: var(--line-strong); }
+.row { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 12px; color: var(--ink-secondary); }
+.due.neutral { color: var(--ink-secondary); }
+.due.attention { color: var(--attention); }
+.due.attention-strong { color: var(--attention-strong); }
+.due.overdue { color: var(--overdue); font-weight: 500; }
+
+button { font: inherit; cursor: pointer; }
+button:disabled { cursor: default; opacity: 0.6; }
+.btn { border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); border-radius: 4px; padding: 4px 10px; font-weight: 500; white-space: nowrap; }
+.btn:hover:not(:disabled) { background: var(--surface-sunken); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary:hover:not(:disabled) { background: #233d66; }
+.link { border: 0; background: none; padding: 0; color: var(--ink-secondary); font-size: 12px; text-decoration: underline; text-underline-offset: 2px; }
+.link:hover { color: var(--ink); }
+
+form { display: flex; flex-direction: column; gap: 8px; }
+input { font: inherit; width: 100%; border: 1px solid var(--line-strong); border-radius: 4px; padding: 6px 8px; background: var(--surface); color: var(--ink); }
+input::placeholder { color: #8a909e; }
+.inline { display: flex; gap: 8px; }
+.inline input { flex: 1; }

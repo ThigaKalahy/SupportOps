@@ -332,8 +332,10 @@ describe("estrutural: escopo de time em toda leitura e escrita (sem banco)", () 
 
   test("nenhuma query nem núcleo obtém o contexto por conta própria (recebe no 1º parâmetro)", () => {
     const violations: string[] = []
-    // server/audit/access.ts é a porta do módulo (C23): monta o contexto como o scope.ts.
-    for (const file of files.filter((f) => !rel(f).startsWith("actions/") && !rel(f).endsWith("scope.ts") && rel(f) !== "server/audit/access.ts")) {
+    // server/audit/access.ts é a porta do módulo (C23) e server/extension-route.ts a da extensão do
+    // Chrome (C30): montam o contexto como o scope.ts, e o resto recebe pronto.
+    const doors = ["server/audit/access.ts", "server/extension-route.ts"]
+    for (const file of files.filter((f) => !rel(f).startsWith("actions/") && !rel(f).endsWith("scope.ts") && !doors.includes(rel(f)))) {
       const source = readFileSync(file, "utf8")
       if (/requireTeamContext\(|requireWriteContext\(|requireUser\(|getCurrentUser\(/.test(source) && !/server\/(access|credentials)\.ts$/.test(rel(file))) {
         violations.push(`${rel(file)}: obtém a sessão/contexto sozinho`)
