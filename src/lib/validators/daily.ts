@@ -22,7 +22,7 @@ import { optionalText, pastDisplayDate } from "./fields.ts"
 const v = labels.validation
 const d = labels.dailies.validation
 
-export const CHECKIN_OUTCOMES = ["DONE", "PARTIAL", "NOT_DONE"] as const
+export const CHECKIN_OUTCOMES = ["DONE", "PARTIAL", "NOT_DONE", "NOT_NEEDED"] as const
 export const REVIEW_ACTIONS = ["reschedule", "replace"] as const
 
 function onOrAfter(day: string, value: string): boolean {
@@ -110,6 +110,13 @@ function refineDaily(
         }
         return
       }
+      // C32: não necessário encerra o combinado; só pede o porquê (em blockerText).
+      if (review.outcome === "NOT_NEEDED") {
+        if (review.blockerText.length < 3) {
+          ctx.addIssue({ code: "custom", path: ["reviews", i, "blockerText"], message: d.notNeededRequired })
+        }
+        return
+      }
       if (review.blockerText.length < 3) {
         ctx.addIssue({ code: "custom", path: ["reviews", i, "blockerText"], message: d.blockerRequired })
       }
@@ -142,7 +149,7 @@ function refineDaily(
     })
 }
 
-/** C24: uma troca por combinado; nunca com Feito nem com Substituir. */
+/** C24: uma troca por combinado; nunca com Feito, Substituir nem Não necessário (C32). */
 export function refineTransfers(
   reviews: { agreementId: string; outcome: string; action?: string }[],
   transfers: { agreementId: string }[],
@@ -153,7 +160,7 @@ export function refineTransfers(
     if (seen.has(t.agreementId)) ctx.addIssue({ code: "custom", path: ["transfers", i, "agreementId"], message: v.generic })
     seen.add(t.agreementId)
     const review = reviews.find((r) => r.agreementId === t.agreementId)
-    if (review && (review.outcome === "DONE" || (review.action ?? "reschedule") === "replace")) {
+    if (review && (review.outcome === "DONE" || review.outcome === "NOT_NEEDED" || (review.action ?? "reschedule") === "replace")) {
       ctx.addIssue({ code: "custom", path: ["transfers", i, "memberId"], message: d.transferNotHere })
     }
   })

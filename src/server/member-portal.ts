@@ -62,8 +62,13 @@ export async function upsertSelfReportCore(ctx: MemberContext, input: unknown): 
     select: { id: true },
   })
   if (!agreement) return { ok: false, error: M.validation.notOpen }
+  // C32: "Não necessário" só com o módulo ligado no time; sem motivo de impeditivo nem prazo.
+  const notNeeded = data.outcome === "NOT_NEEDED"
+  if (notNeeded && (await db.teamModule.count({ where: { teamId: ctx.teamId, moduleKey: "AGREEMENT_NOT_NEEDED", isEnabled: true } })) === 0) {
+    return { ok: false, error: M.validation.notNeededOff }
+  }
   const done = data.outcome === "DONE"
-  const reasonId = !done && data.blockerReasonId ? data.blockerReasonId : null
+  const reasonId = !done && !notNeeded && data.blockerReasonId ? data.blockerReasonId : null
   if (reasonId) {
     const reason = await db.blockerReason.findFirst({ where: { teamId: ctx.teamId, id: reasonId, isActive: true }, select: { id: true } })
     if (!reason) return { ok: false, error: M.validation.notFound }
@@ -72,7 +77,7 @@ export async function upsertSelfReportCore(ctx: MemberContext, input: unknown): 
     outcome: data.outcome,
     blockerText: done ? null : data.blockerText,
     blockerReasonId: reasonId,
-    suggestedDueDate: done ? null : dateOrNull(data.suggestedDueDate),
+    suggestedDueDate: done || notNeeded ? null : dateOrNull(data.suggestedDueDate),
   }
   return whileUnlocked(ctx, async (tx) => {
     const before = await tx.agreementSelfReport.findFirst({

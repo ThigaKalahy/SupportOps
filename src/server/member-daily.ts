@@ -98,6 +98,8 @@ export type ConductDaily =
       reasons: { id: string; label: string }[]
       centrals: { id: string; name: string }[] | null
       whyEnabled: boolean
+      /** C32: o time usa o desfecho "Não necessário". */
+      notNeededEnabled: boolean
     }
 
 /** O que o scrum master vê em /me/daily. Quem não é o scrum master de hoje recebe null. */
@@ -182,6 +184,7 @@ export async function getConductDaily(ctx: MemberContext, now: Date = new Date()
     reasons,
     centrals,
     whyEnabled: on.has(MODULES.AGREEMENT_WHY),
+    notNeededEnabled: on.has(MODULES.AGREEMENT_NOT_NEEDED),
   }
 }
 
@@ -223,9 +226,10 @@ export async function saveConductDaily(ctx: MemberContext, input: unknown): Prom
       agreementId: r.agreementId,
       outcome: r.outcome,
       blockerText: r.outcome === "DONE" ? "" : r.blockerText,
-      blockerReasonId: r.outcome === "DONE" ? "" : r.blockerReasonId,
+      // C32: "Não necessário" leva só o porquê — sem motivo de impeditivo nem prazo.
+      blockerReasonId: r.outcome === "DONE" || r.outcome === "NOT_NEEDED" ? "" : r.blockerReasonId,
       action: "reschedule",
-      newDueDate: r.outcome === "DONE" ? "" : r.newDueDate,
+      newDueDate: r.outcome === "DONE" || r.outcome === "NOT_NEEDED" ? "" : r.newDueDate,
       ...empty,
       nextTitle: r.outcome === "DONE" ? r.nextTitle : "",
       nextNote: r.outcome === "DONE" ? r.nextNote : "",

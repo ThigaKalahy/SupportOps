@@ -19,6 +19,7 @@ const OUTCOME_SEVERITY: Record<MyLastDailyRecord["reviewed"][number]["outcome"],
   DONE: "calm",
   PARTIAL: "attention",
   NOT_DONE: "overdue",
+  NOT_NEEDED: "neutral",
 }
 
 const listClass = "flex flex-col divide-y divide-line rounded-lg border border-line bg-surface"

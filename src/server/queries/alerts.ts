@@ -1,6 +1,6 @@
 import type { MemberStatus } from "@prisma/client"
 
-import { trendWindows } from "../../lib/adherence.ts"
+import { COUNTS_FOR_ADHERENCE, trendWindows } from "../../lib/adherence.ts"
 import { lockCutoff } from "../../lib/daily-lock.ts"
 import type { AlertThresholds } from "../../lib/alert-thresholds.ts"
 import { DEV_RETURN_ALERTS } from "../../lib/dev-returns.ts"
@@ -192,7 +192,8 @@ export async function getAlertFacts(ctx: TeamContext, today: Date, t: AlertThres
         }),
       ]),
       db.agreement.findMany({
-        where: { ...scope, member: people, originalDueDate: { gte: windows.previous.from, lte: windows.current.to } },
+        // C32: "Não necessário" fica fora do cumprimento.
+        where: { ...scope, member: people, originalDueDate: { gte: windows.previous.from, lte: windows.current.to }, ...COUNTS_FOR_ADHERENCE },
         select: { memberId: true, status: true, originalDueDate: true, completedAt: true },
       }),
       db.daily.findFirst({

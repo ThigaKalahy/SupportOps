@@ -22,6 +22,7 @@ const OUTCOME_SEVERITY: Record<DailyPreview["people"][number]["reports"][number]
   DONE: "calm",
   PARTIAL: "attention",
   NOT_DONE: "overdue",
+  NOT_NEEDED: "neutral",
 }
 
 const listClass = "flex flex-col divide-y divide-line rounded-lg border border-line bg-surface"
@@ -60,6 +61,8 @@ export function DailyPreviewView({ preview }: { preview: DailyPreview }) {
           { id: "done", label: L.stats.done, value: t.done },
           { id: "partial", label: L.stats.partial, value: t.partial, severity: t.partial > 0 ? "attention" : undefined },
           { id: "notDone", label: L.stats.notDone, value: t.notDone, severity: t.notDone > 0 ? "overdue" : undefined },
+          // C32: só aparece quando alguém relatou "Não necessário" (o módulo é de poucos times).
+          ...(t.notNeeded > 0 ? [{ id: "notNeeded", label: L.stats.notNeeded, value: t.notNeeded }] : []),
           { id: "created", label: L.stats.created, value: t.created },
           { id: "unreported", label: L.stats.unreported, value: t.unreported },
         ]}

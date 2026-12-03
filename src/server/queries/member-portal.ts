@@ -210,6 +210,11 @@ export async function getMyBlockerReasons(ctx: MemberContext): Promise<{ id: str
   })
 }
 
+/** C32: o time usa o desfecho "Não necessário" no relato. */
+export async function getMyNotNeededEnabled(ctx: MemberContext): Promise<boolean> {
+  return (await db.teamModule.count({ where: { teamId: ctx.teamId, moduleKey: "AGREEMENT_NOT_NEEDED", isEnabled: true } })) > 0
+}
+
 /**
  * C16: as centrais ativas do time, para escolher o cliente do combinado. null com o módulo
  * de centrais desligado no time (D32): o campo não aparece.

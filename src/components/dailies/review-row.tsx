@@ -12,14 +12,14 @@ import { MetaLabel } from "@/components/ui/meta-label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { StatusPill } from "@/components/ui/status-pill"
 import { formatDayMonth } from "@/lib/dates"
-import { fill, labels } from "@/lib/labels"
+import { enumLabel, fill, labels } from "@/lib/labels"
 import { cn } from "@/lib/utils"
 import type { ReviewItem } from "@/server/queries/dailies"
 
 const R = labels.dailies.review
 const NO_REASON = "none"
 
-export type Outcome = "DONE" | "PARTIAL" | "NOT_DONE"
+export type Outcome = "DONE" | "PARTIAL" | "NOT_DONE" | "NOT_NEEDED"
 
 export interface ReviewState {
   outcome: Outcome | null
@@ -58,17 +58,22 @@ function Context({ item, showCase }: { item: ReviewItem; showCase: boolean }) {
   )
 }
 
-const OUTCOMES: { value: Outcome; label: string; key: string }[] = [
+const BASE_OUTCOMES: { value: Outcome; label: string; key: string }[] = [
   { value: "DONE", label: R.done, key: "f" },
   { value: "PARTIAL", label: R.partial, key: "p" },
   { value: "NOT_DONE", label: R.notDone, key: "n" },
 ]
+/** C32: quarto desfecho, só com o módulo AGREEMENT_NOT_NEEDED. */
+const WITH_NOT_NEEDED = [...BASE_OUTCOMES, { value: "NOT_NEEDED" as const, label: R.notNeeded, key: "d" }]
 
 const SELECTED: Record<Outcome, string> = {
   DONE: "border-calm bg-calm-wash text-calm",
   PARTIAL: "border-attention bg-attention-wash text-attention",
   NOT_DONE: "border-overdue bg-overdue-wash text-overdue",
+  NOT_NEEDED: "border-line-strong bg-surface-sunken text-ink",
 }
+
+const REVIEWED_SEVERITY = { DONE: "calm", PARTIAL: "attention", NOT_DONE: "overdue", NOT_NEEDED: "neutral" } as const
 
 function FieldError({ id, message }: { id: string; message?: string }) {
   return message ? (
@@ -98,8 +103,11 @@ export function ReviewRow({
   minDate,
   centrals,
   showCase = false,
+  notNeeded = false,
   report,
 }: {
+  /** C32: o time usa o desfecho "Não necessário". */
+  notNeeded?: boolean
   /** P26: o relato da pessoa — linha de contexto e o "voltar ao relato" quando o gestor mudou algo. */
   report?: { line: string; changed: boolean; restoreLabel: string; restore: () => void }
   /** Módulo do porquê ligado: a linha "Em observação" aparece abaixo do título. */
@@ -128,6 +136,7 @@ export function ReviewRow({
   const [focusIndex, setFocusIndex] = React.useState(0)
   const buttons = React.useRef<(HTMLButtonElement | null)[]>([])
   const idBase = `review-${item.id}`
+  const OUTCOMES = notNeeded ? WITH_NOT_NEEDED : BASE_OUTCOMES
 
   function choose(outcome: Outcome) {
     // C21: clicar de novo no desfecho escolhido desmarca — o combinado volta a ficar sem desfecho.
@@ -147,7 +156,7 @@ export function ReviewRow({
     }
     if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
       event.preventDefault()
-      const next = (focusIndex + (event.key === "ArrowRight" ? 1 : 2)) % 3
+      const next = (focusIndex + (event.key === "ArrowRight" ? 1 : OUTCOMES.length - 1)) % OUTCOMES.length
       setFocusIndex(next)
       buttons.current[next]?.focus()
     }
@@ -162,7 +171,7 @@ export function ReviewRow({
     ].filter(Boolean)
     return (
       <li className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-3 py-1.5 last:border-b-0">
-        <StatusPill severity={r.outcome === "DONE" ? "calm" : r.outcome === "PARTIAL" ? "attention" : "overdue"} label={OUTCOMES.find((o) => o.value === r.outcome)!.label} />
+        <StatusPill severity={REVIEWED_SEVERITY[r.outcome]} label={enumLabel("checkinOutcome", r.outcome)} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="truncate text-sm text-ink-secondary">{item.title}</span>
           {item.centralName ? <span className="text-xs text-ink-secondary">{item.centralName}</span> : null}
@@ -279,6 +288,47 @@ export function ReviewRow({
             </div>
           </div>
         ) : null}
+      </li>
+    )
+  }
+
+  // C32: não necessário — encerra o combinado; só o porquê, sem reagendar, substituir nem trocar.
+  if (state.outcome === "NOT_NEEDED") {
+    return (
+      <li className="flex flex-col gap-2 border-b border-line bg-surface-sunken/60 px-3 py-2 last:border-b-0">
+        {reportLine}
+        <div className="flex min-h-10 items-center gap-3">
+          <StatusPill severity="neutral" label={R.notNeeded} />
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="truncate text-sm text-ink-secondary line-through decoration-line-strong">{item.title}</span>
+            {item.centralName ? <span className="text-xs text-ink-secondary">{item.centralName}</span> : null}
+          </span>
+          <Button type="button" variant="ghost" size="sm" onClick={() => onChange({ outcome: null })}>
+            {R.undo}
+          </Button>
+        </div>
+        <div className="flex flex-col gap-1">
+          <label htmlFor={`${idBase}-not-needed`} className="sr-only">
+            {R.notNeededReason}
+          </label>
+          <Input
+            ref={blockerRef}
+            id={`${idBase}-not-needed`}
+            value={state.blockerText}
+            maxLength={300}
+            autoComplete="off"
+            placeholder={R.notNeededPlaceholder}
+            aria-invalid={Boolean(errors.blockerText)}
+            aria-describedby={errors.blockerText ? `${idBase}-blocker-error` : `${idBase}-not-needed-hint`}
+            aria-required
+            className="h-8"
+            onChange={(e) => onChange({ blockerText: e.target.value })}
+          />
+          <FieldError id={`${idBase}-blocker-error`} message={errors.blockerText} />
+          <p id={`${idBase}-not-needed-hint`} className="text-xs text-ink-secondary">
+            {R.notNeededHint}
+          </p>
+        </div>
       </li>
     )
   }
@@ -453,7 +503,7 @@ function TransferControl({
   errors: Record<string, string | undefined>
   idBase: string
 }) {
-  if (targets.length === 0 || state.outcome === "DONE" || (state.outcome && state.action === "replace")) return null
+  if (targets.length === 0 || state.outcome === "DONE" || state.outcome === "NOT_NEEDED" || (state.outcome && state.action === "replace")) return null
   if (!state.transferOpen) {
     return (
       <div className="pl-0 sm:pl-1">

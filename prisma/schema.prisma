@@ -94,6 +94,9 @@ enum CheckinOutcome {
   DONE
   PARTIAL
   NOT_DONE
+  /// C32: não foi feito e deixou de ser necessário. Encerra o combinado (CANCELLED) e o tira
+  /// do cumprimento; o porquê vai em `blockerText`. Só com o módulo AGREEMENT_NOT_NEEDED.
+  NOT_NEEDED
 }
 
 enum FeedbackCategory {

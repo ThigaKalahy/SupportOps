@@ -402,7 +402,7 @@ export function DailyForm({ form }: { form: DailyFormData }) {
     // C24: troca de pessoa — não vale com Feito nem com Substituir (a linha nem oferece).
     const transferIds = reviewOrder.filter((id) => {
       const r = current.reviews[id]
-      return r?.transferOpen && r.transferTo && r.outcome !== "DONE" && !(r.outcome && r.action === "replace")
+      return r?.transferOpen && r.transferTo && r.outcome !== "DONE" && r.outcome !== "NOT_NEEDED" && !(r.outcome && r.action === "replace")
     })
     transferIdsRef.current = transferIds
     return {
@@ -562,9 +562,9 @@ export function DailyForm({ form }: { form: DailyFormData }) {
         title: reviewOwner.get(r.agreementId)?.title ?? "",
         outcome: r.outcome,
         blockerText: r.outcome === "DONE" ? null : r.blockerText,
-        newDueDate: r.outcome !== "DONE" && r.action === "reschedule" ? parseDisplayDate(r.newDueDate) : null,
+        newDueDate: r.outcome !== "DONE" && r.outcome !== "NOT_NEEDED" && r.action === "reschedule" ? parseDisplayDate(r.newDueDate) : null,
         replacement:
-          r.outcome !== "DONE" && r.action === "replace" && parseDisplayDate(r.replacementDueDate)
+          r.outcome !== "DONE" && r.outcome !== "NOT_NEEDED" && r.action === "replace" && parseDisplayDate(r.replacementDueDate)
             ? { title: r.replacementTitle, dueDate: parseDisplayDate(r.replacementDueDate)! }
             : null,
       })),
@@ -678,7 +678,7 @@ export function DailyForm({ form }: { form: DailyFormData }) {
         }
       >
         <p className="-mt-2 text-xs text-ink-secondary">
-          {L.review.direction} <span id="review-key-hint" className="font-mono text-2xs">{L.review.keyHint}</span>
+          {L.review.direction} <span id="review-key-hint" className="font-mono text-2xs">{form.notNeededEnabled ? L.review.keyHintNotNeeded : L.review.keyHint}</span>
         </p>
         {form.review.length === 0 ? (
           <div className="rounded-lg border border-dashed border-line">
@@ -701,6 +701,7 @@ export function DailyForm({ form }: { form: DailyFormData }) {
                         reasons={form.reasons}
                         centrals={form.centralsEnabled ? { options: centrals, onCreate: addCentral } : null}
                         showCase={form.whyEnabled}
+                        notNeeded={form.notNeededEnabled}
                         onChange={(patch) => patchReview(item.id, patch)}
                         watch={(blockerText) => (
                           <WatchButton

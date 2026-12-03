@@ -20,6 +20,8 @@ export const MODULES = {
   DAILY_ROULETTE: "DAILY_ROULETTE",
   /** C23: Auditoria de Atendimentos com IA (D47). Além do módulo, exige a conta em AuditAccess. */
   ATTENDANCE_AUDIT: "ATTENDANCE_AUDIT",
+  /** C32: desfecho "Não necessário" na revisão do combinado (daily, portal e extensão). */
+  AGREEMENT_NOT_NEEDED: "AGREEMENT_NOT_NEEDED",
 } as const
 
 export type ModuleKey = (typeof MODULES)[keyof typeof MODULES]

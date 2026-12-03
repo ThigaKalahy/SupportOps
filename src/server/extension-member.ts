@@ -5,7 +5,7 @@ import { countsOf, dueLabelOf, toneOf, type ExtensionAgreement, type ExtensionAg
 import { createNextStep, createOwnAgreement } from "./member-agreements.ts"
 import { deleteSelfReportCore, upsertSelfReportCore } from "./member-portal.ts"
 import { getDailyLock, type MemberContext } from "./member-scope.ts"
-import { getMyBlockerReasons, getMyOpenAgreements } from "./queries/member-portal.ts"
+import { getMyBlockerReasons, getMyNotNeededEnabled, getMyOpenAgreements } from "./queries/member-portal.ts"
 
 /**
  * C30 — a extensão do Chrome, do lado do COLABORADOR. Só o que o portal já faz, pelos mesmos
@@ -16,11 +16,12 @@ import { getMyBlockerReasons, getMyOpenAgreements } from "./queries/member-porta
  */
 
 export async function memberExtensionState(ctx: MemberContext): Promise<ExtensionState> {
-  const [rows, lock, team, reasons] = await Promise.all([
+  const [rows, lock, team, reasons, notNeeded] = await Promise.all([
     getMyOpenAgreements(ctx),
     getDailyLock(ctx.teamId),
     db.team.findUnique({ where: { id: ctx.teamId }, select: { name: true } }),
     getMyBlockerReasons(ctx),
+    getMyNotNeededEnabled(ctx),
   ])
   const agreements: ExtensionAgreement[] = rows.map((a) => ({
     id: a.id,
@@ -44,6 +45,7 @@ export async function memberExtensionState(ctx: MemberContext): Promise<Extensio
     counts: countsOf(agreements),
     home: "/me",
     reasons,
+    notNeeded,
   }
 }
 
@@ -52,7 +54,7 @@ export function memberReportDone(ctx: MemberContext, agreementId: string) {
   return upsertSelfReportCore(ctx, { agreementId, outcome: "DONE" })
 }
 
-/** Parcial / Não feito: o relato do portal, com o impeditivo (obrigatório), o motivo e o prazo sugerido. */
+/** Parcial / Não feito (ou Não necessário, C32): o relato do portal, com o impeditivo ou o porquê. */
 export function memberReport(ctx: MemberContext, agreementId: string, input: ExtensionReportInput) {
   return upsertSelfReportCore(ctx, { agreementId, ...input })
 }

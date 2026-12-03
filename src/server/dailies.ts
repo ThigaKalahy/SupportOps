@@ -38,6 +38,9 @@ type Tx = Parameters<Parameters<typeof db.$transaction>[0]>[0]
  *   intocado (o banco recusa alterá-lo).
  * - Parcial/Não feito + substituir: o antigo vai para CANCELLED e o novo nasce
  *   com replacesAgreementId apontando para ele.
+ * - Não necessário (C32, módulo AGREEMENT_NOT_NEEDED): vai para CANCELLED com o porquê em
+ *   `outcome`; o checkin NOT_NEEDED guarda o porquê em `blockerText` e é o que tira o
+ *   combinado do cumprimento (derivado em query).
  *
  * Timeline: uma linha DAILY por pessoa com nota, bloqueio ou combinado revisado.
  * Presença sem nota e sem combinado não gera linha.
@@ -45,7 +48,7 @@ type Tx = Parameters<Parameters<typeof db.$transaction>[0]>[0]
 
 export type DailyResult = { ok: true; id: string } | Extract<ActionResult, { ok: false }>
 
-type Outcome = "DONE" | "PARTIAL" | "NOT_DONE"
+type Outcome = "DONE" | "PARTIAL" | "NOT_DONE" | "NOT_NEEDED"
 
 function date(value: string): Date {
   const parsed = parseDisplayDate(value)
@@ -88,6 +91,10 @@ async function prepare(
   /** C24: combinados passados para outra pessoa nesta daily. */
   transfers: TransferInput[] = [],
 ): Promise<Fail | { byId: Map<string, ReviewAgreement>; caseWatch: CaseWatch; people: People }> {
+  // C32: "Não necessário" só com o módulo ligado no time.
+  if (reviews.some((r) => r.outcome === "NOT_NEEDED") && !hasModule(ctx, MODULES.AGREEMENT_NOT_NEEDED)) {
+    return { ok: false, error: labels.dailies.validation.notNeededOff }
+  }
   const reviewIds = reviews.map((r) => r.agreementId)
   const transferIds = transfers.map((t) => t.agreementId)
   const reasonIds = [...new Set(reviews.map((r) => r.blockerReasonId).filter(Boolean))]
@@ -220,10 +227,10 @@ async function applyReviews(
   /** P26: relato do colaborador capturado por esta daily, por combinado. */
   reports: Map<string, { id: string; outcome: Outcome }> = new Map(),
 ) {
-  const counts = { rescheduled: 0, replaced: 0, nextSteps: 0, diverged: 0 }
+  const counts = { rescheduled: 0, replaced: 0, nextSteps: 0, diverged: 0, notNeeded: 0 }
   for (const review of reviews) {
     const agreement = prepared.byId.get(review.agreementId)!
-    const mine = reviewedBy.get(agreement.memberId) ?? { DONE: 0, PARTIAL: 0, NOT_DONE: 0 }
+    const mine = reviewedBy.get(agreement.memberId) ?? { DONE: 0, PARTIAL: 0, NOT_DONE: 0, NOT_NEEDED: 0 }
     mine[review.outcome]++
     reviewedBy.set(agreement.memberId, mine)
 
@@ -277,6 +284,15 @@ async function applyReviews(
         }
         counts.nextSteps++
       }
+      continue
+    }
+
+    // C32: não foi feito e deixou de ser necessário — encerra com o porquê, sem combinado novo.
+    if (review.outcome === "NOT_NEEDED") {
+      const closed = await tx.agreement.updateMany({ where: open, data: { status: "CANCELLED", outcome: review.blockerText } })
+      if (closed.count !== 1) throw new ClosedAgreementError()
+      await tx.agreementCheckin.create({ data: { ...checkin, blockerText: review.blockerText, blockerReasonId: null } })
+      counts.notNeeded++
       continue
     }
 
@@ -716,7 +732,7 @@ export async function updateDailyRecord(ctx: TeamContext, input: unknown): Promi
 
   const reviewedBy = new Map<string, Record<Outcome, number>>()
   for (const c of daily.checkins) {
-    const counts = reviewedBy.get(c.agreement.memberId) ?? { DONE: 0, PARTIAL: 0, NOT_DONE: 0 }
+    const counts = reviewedBy.get(c.agreement.memberId) ?? { DONE: 0, PARTIAL: 0, NOT_DONE: 0, NOT_NEEDED: 0 }
     counts[c.outcome]++
     reviewedBy.set(c.agreement.memberId, counts)
   }

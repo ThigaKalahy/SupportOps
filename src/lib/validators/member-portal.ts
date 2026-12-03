@@ -14,7 +14,7 @@ import { labels } from "../labels.ts"
 const v = labels.validation
 const M = labels.memberPortal.validation
 
-export const SELF_REPORT_OUTCOMES = ["DONE", "PARTIAL", "NOT_DONE"] as const
+export const SELF_REPORT_OUTCOMES = ["DONE", "PARTIAL", "NOT_DONE", "NOT_NEEDED"] as const
 
 const optionalDate = z
   .string()
@@ -32,7 +32,8 @@ export const selfReportSchema = z
   })
   .superRefine((data, ctx) => {
     if (data.outcome !== "DONE" && data.blockerText.length < 3) {
-      ctx.addIssue({ code: "custom", path: ["blockerText"], message: M.blockerRequired })
+      // C32: no "Não necessário", o texto é o porquê de não precisar mais.
+      ctx.addIssue({ code: "custom", path: ["blockerText"], message: data.outcome === "NOT_NEEDED" ? M.notNeededRequired : M.blockerRequired })
     }
   })
 

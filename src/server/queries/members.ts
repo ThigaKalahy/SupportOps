@@ -93,6 +93,9 @@ export async function listTeamMembers(
         WHERE a."memberId" = m."id" AND a."teamId" = ${ctx.teamId} AND a."deletedAt" IS NULL
           AND a."originalDueDate" BETWEEN ${from} AND ${to}
           AND NOT (a."status" IN ('OPEN', 'IN_PROGRESS') AND a."originalDueDate" >= ${today})
+          -- C32: "Não necessário" fica fora do cumprimento (COUNTS_FOR_ADHERENCE).
+          AND NOT (a."status" = 'CANCELLED' AND EXISTS (
+            SELECT 1 FROM "AgreementCheckin" c WHERE c."agreementId" = a."id" AND c."teamId" = a."teamId" AND c."outcome" = 'NOT_NEEDED'))
           ${onTime ? Prisma.sql`AND a."status" = 'DONE' AND a."completedAt" <= a."originalDueDate"` : Prisma.empty})`
 
   const inactive = filters.status === "inactive"

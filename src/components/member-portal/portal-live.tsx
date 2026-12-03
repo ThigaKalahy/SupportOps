@@ -31,14 +31,17 @@ const NO_REASON = "none"
 /** Consulta do estado com a aba visível (D43: o aviso é conveniência; a recusa é do servidor). */
 const POLL_MS = 25_000
 
-type Outcome = "DONE" | "PARTIAL" | "NOT_DONE"
+type Outcome = "DONE" | "PARTIAL" | "NOT_DONE" | "NOT_NEEDED"
 type Report = NonNullable<MyOpenAgreement["pendingReport"]>
 
-const OUTCOMES: Outcome[] = ["DONE", "PARTIAL", "NOT_DONE"]
+const BASE_OUTCOMES: Outcome[] = ["DONE", "PARTIAL", "NOT_DONE"]
+/** C32: quarto desfecho, só com o módulo do time. */
+const WITH_NOT_NEEDED: Outcome[] = [...BASE_OUTCOMES, "NOT_NEEDED"]
 const SELECTED: Record<Outcome, string> = {
   DONE: "border-calm bg-calm-wash text-calm",
   PARTIAL: "border-attention bg-attention-wash text-attention",
   NOT_DONE: "border-overdue bg-overdue-wash text-overdue",
+  NOT_NEEDED: "border-line-strong bg-surface-sunken text-ink",
 }
 
 const listClass = "flex flex-col divide-y divide-line rounded-lg border border-line bg-surface"
@@ -59,9 +62,12 @@ export function PortalLive({
   reasons,
   centrals: initialCentrals = null,
   colleagues = [],
+  notNeeded = false,
   header,
   children,
 }: {
+  /** C32: o time usa o desfecho "Não necessário". */
+  notNeeded?: boolean
   initialState: MyPortalState
   agreements: MyOpenAgreement[]
   reasons: { id: string; label: string }[]
@@ -150,7 +156,7 @@ export function PortalLive({
         ) : (
           <ul className={listClass}>
             {agreements.map((a) => (
-              <ReportRow key={a.id} agreement={a} reasons={reasons} centrals={centralField} colleagues={colleagues} locked={locked} onLocked={() => setLocked(true)} onTransferred={setTransferred} />
+              <ReportRow key={a.id} agreement={a} notNeeded={notNeeded} reasons={reasons} centrals={centralField} colleagues={colleagues} locked={locked} onLocked={() => setLocked(true)} onTransferred={setTransferred} />
             ))}
           </ul>
         )}
@@ -183,6 +189,7 @@ function PortalCentral({ field, value, onChange, label }: { field: CentralField;
 
 function ReportRow({
   agreement,
+  notNeeded,
   reasons,
   centrals,
   colleagues,
@@ -191,6 +198,7 @@ function ReportRow({
   onTransferred,
 }: {
   agreement: MyOpenAgreement
+  notNeeded: boolean
   reasons: { id: string; label: string }[]
   centrals: CentralField
   colleagues: { id: string; name: string }[]
@@ -216,6 +224,7 @@ function ReportRow({
   const [error, setError] = React.useState<string | null>(null)
   const [pending, startTransition] = React.useTransition()
   const blockerRef = React.useRef<HTMLInputElement>(null)
+  const OUTCOMES = notNeeded ? WITH_NOT_NEEDED : BASE_OUTCOMES
 
   function fail(result: { error: string; fieldErrors?: Record<string, string> }) {
     if (result.error === L.locked.refused) onLocked()
@@ -225,7 +234,12 @@ function ReportRow({
   function save(outcome: Outcome) {
     setError(null)
     startTransition(async () => {
-      const input = outcome === "DONE" ? { agreementId: agreement.id, outcome } : { agreementId: agreement.id, outcome, blockerText, blockerReasonId: reasonId, suggestedDueDate: suggested }
+      const input =
+        outcome === "DONE"
+          ? { agreementId: agreement.id, outcome }
+          : outcome === "NOT_NEEDED"
+            ? { agreementId: agreement.id, outcome, blockerText }
+            : { agreementId: agreement.id, outcome, blockerText, blockerReasonId: reasonId, suggestedDueDate: suggested }
       const result = await upsertSelfReport(input)
       if (!result.ok) return fail(result)
       const reason = reasons.find((r) => r.id === reasonId)?.label ?? null
@@ -234,6 +248,8 @@ function ReportRow({
       setReport(
         outcome === "DONE"
           ? { outcome, blockerText: null, reasonId: null, reason: null, suggestedDueDate: null }
+          : outcome === "NOT_NEEDED"
+            ? { outcome, blockerText, reasonId: null, reason: null, suggestedDueDate: null }
           : { outcome, blockerText, reasonId: reasonId || null, reason, suggestedDueDate: suggestedDate },
       )
       setEditing(null)
@@ -313,7 +329,7 @@ function ReportRow({
       ) : null}
 
       {showControls && (choosing || editing) ? (
-        <div role="group" aria-label={`${R.outcomes}: ${agreement.title}`} className="grid grid-cols-3 gap-2">
+        <div role="group" aria-label={`${R.outcomes}: ${agreement.title}`} className={cn("grid gap-2", OUTCOMES.length === 4 ? "grid-cols-2" : "grid-cols-3")}>
           {OUTCOMES.map((o) => (
             <button
               key={o}
@@ -335,7 +351,7 @@ function ReportRow({
       {showControls && editing ? (
         <div className="flex flex-col gap-2">
           <label className="sr-only" htmlFor={`blocker-${agreement.id}`}>
-            {R.blocker}
+            {editing === "NOT_NEEDED" ? R.notNeededReason : R.blocker}
           </label>
           <Input
             ref={blockerRef}
@@ -343,12 +359,13 @@ function ReportRow({
             value={blockerText}
             maxLength={300}
             autoComplete="off"
-            placeholder={R.blockerPlaceholder}
+            placeholder={editing === "NOT_NEEDED" ? R.notNeededPlaceholder : R.blockerPlaceholder}
             className="min-h-11"
             aria-required
             onChange={(e) => setBlockerText(e.target.value)}
           />
-          {reasons.length ? (
+          {editing === "NOT_NEEDED" ? <p className="text-xs text-ink-secondary">{R.notNeededHint}</p> : null}
+          {editing !== "NOT_NEEDED" && reasons.length ? (
             <Select value={reasonId || NO_REASON} onValueChange={(v) => setReasonId(v === NO_REASON ? "" : v)}>
               <SelectTrigger aria-label={R.reason} className="min-h-11 w-full">
                 <SelectValue />
@@ -363,7 +380,9 @@ function ReportRow({
               </SelectContent>
             </Select>
           ) : null}
-          <DatePickerField aria-label={R.suggestedDue} value={suggested} onChange={setSuggested} min={todayBusinessDate()} optional placeholder={R.suggestedDue} />
+          {editing !== "NOT_NEEDED" ? (
+            <DatePickerField aria-label={R.suggestedDue} value={suggested} onChange={setSuggested} min={todayBusinessDate()} optional placeholder={R.suggestedDue} />
+          ) : null}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" className="min-h-11" disabled={pending} onClick={() => (setEditing(null), setChoosing(!report))}>
               {R.cancel}

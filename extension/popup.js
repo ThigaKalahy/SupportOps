@@ -117,9 +117,18 @@ const OUTCOMES = [
   ["PARTIAL", () => T.partial],
   ["NOT_DONE", () => T.notDone],
 ]
+// C32: "Não necessário" só aparece no time com o módulo (o servidor confere de novo).
+const NOT_NEEDED = ["NOT_NEEDED", () => T.notNeeded]
+
+const REPORTED = {
+  DONE: () => T.reportedDone,
+  PARTIAL: () => T.reportedPartial,
+  NOT_DONE: () => T.reportedNotDone,
+  NOT_NEEDED: () => T.reportedNotNeeded,
+}
 
 function row(a, state, writes) {
-  const reported = a.reported === "DONE" ? T.reportedDone : a.reported === "PARTIAL" ? T.reportedPartial : a.reported === "NOT_DONE" ? T.reportedNotDone : null
+  const reported = a.reported && REPORTED[a.reported] ? REPORTED[a.reported]() : null
   const info = el(
     "div",
     { class: `item${a.reported === "DONE" ? " reported" : ""}` },
@@ -138,7 +147,7 @@ function row(a, state, writes) {
     const group = el(
       "div",
       { class: "outcomes", role: "group", "aria-label": T.outcomeAria(a.title) },
-      OUTCOMES.map(([outcome, label]) =>
+      (state.notNeeded ? [...OUTCOMES, NOT_NEEDED] : OUTCOMES).map(([outcome, label]) =>
         el(
           "button",
           {
@@ -193,7 +202,10 @@ function openNext(a) {
 }
 
 function reportForm(a, outcome, reasons) {
-  const text = el("input", { id: "blocker-text", type: "text", maxlength: 300, autocomplete: "off", placeholder: T.blockerField, "aria-label": T.blockerField, value: a.reported === outcome ? a.blocker ?? "" : "" })
+  // C32: "Não necessário" pede só o porquê — sem motivo de impeditivo nem novo prazo.
+  const notNeeded = outcome === "NOT_NEEDED"
+  const field = notNeeded ? T.notNeededField : T.blockerField
+  const text = el("input", { id: "blocker-text", type: "text", maxlength: 300, autocomplete: "off", placeholder: field, "aria-label": field, value: a.reported === outcome ? a.blocker ?? "" : "" })
   const reason = el("select", { "aria-label": T.reasonField }, el("option", { value: "" }, T.reasonField), reasons.map((r) => el("option", { value: r.id }, r.label)))
   const due = el("input", { type: "text", inputmode: "numeric", maxlength: 10, autocomplete: "off", placeholder: T.suggestedField, "aria-label": T.suggestedField })
   due.addEventListener("input", () => (due.value = maskDate(due.value)))
@@ -203,10 +215,10 @@ function reportForm(a, outcome, reasons) {
   const form = el(
     "form",
     { class: "sub" },
-    el("span", { class: "sub-title" }, outcome === "PARTIAL" ? T.partialTitle : T.notDoneTitle),
+    el("span", { class: "sub-title" }, notNeeded ? T.notNeededTitle : outcome === "PARTIAL" ? T.partialTitle : T.notDoneTitle),
     text,
-    reasons.length ? reason : null,
-    due,
+    !notNeeded && reasons.length ? reason : null,
+    notNeeded ? null : due,
     el("div", { class: "inline end" }, cancel, submit),
     error,
   )
@@ -220,7 +232,7 @@ function reportForm(a, outcome, reasons) {
   form.addEventListener("submit", async (event) => {
     event.preventDefault()
     if (text.value.trim().length < 3) {
-      error.textContent = T.blockerRequired
+      error.textContent = notNeeded ? T.notNeededRequired : T.blockerRequired
       error.hidden = false
       return text.focus()
     }
@@ -228,7 +240,7 @@ function reportForm(a, outcome, reasons) {
     error.hidden = true
     const result = await call(`/api/ext/agreements/${encodeURIComponent(a.id)}/report`, {
       method: "POST",
-      body: { outcome, blockerText: text.value, blockerReasonId: reason.value, suggestedDueDate: due.value },
+      body: notNeeded ? { outcome, blockerText: text.value } : { outcome, blockerText: text.value, blockerReasonId: reason.value, suggestedDueDate: due.value },
     })
     submit.disabled = false
     if (!result.ok) {

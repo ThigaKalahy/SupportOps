@@ -227,6 +227,7 @@ O grupo de rotas `(member)` tem layout próprio: sem sidebar, sem barra de conte
 - `PriorityValidation.outcome` é calculado na escrita e nunca recalculado (D14). `RETURNED` é ação explícita, não derivável de ranks.
 - `reasonId` é obrigatório quando `outcome != MAINTAINED`, validado no zod e no banco.
 - Métricas de cumprimento são calculadas em query sobre `originalDueDate`, `completedAt` e `AgreementCheckin`. Nenhuma taxa é persistida (D19).
+- "Não necessário" (C32, decisão do usuário em 03/12/2026, pedido do Treinamento): desfecho `CheckinOutcome.NOT_NEEDED`, só com o módulo `AGREEMENT_NOT_NEEDED` (conferido no servidor na daily, no relato do portal e na extensão). Na daily, o combinado vai para CANCELLED com o porquê em `outcome`; o checkin guarda o porquê em `blockerText` (obrigatório), sem motivo nem novo prazo, e não se transfere. Sai do total do cumprimento (`notNeeded` em `src/lib/adherence.ts`, `COUNTS_FOR_ADHERENCE` no Prisma, `NOT EXISTS` no SQL de /team) — derivado do checkin, nada persistido (D19). O colaborador e o gestor podem relatar pelo portal e pela extensão; a daily confirma.
 - `Central.slug` é derivado do nome (minúsculas, sem acento, hífens) e é a chave de deduplicação. Criar central verifica o slug antes de inserir.
 - `Agreement.centralId` e `PriorityValidation.centralId` são opcionais. Registros anteriores ao P19 ficam sem central, e "sem central informada" é linha legítima em qualquer métrica.
 - `Central.externalId` existe para sincronização futura com a plataforma de rastreamento. Nenhuma integração foi feita.
@@ -740,6 +741,15 @@ Atualize esta seção ao final de cada fase entregue, listando o que passou a ex
 
 **C31 — ALLOWED_EMAILS só para o administrador (02/12/2026)**
 - Por decisão do usuário (gestor promovido não conseguia entrar sem mexer na Vercel): `ALLOWED_EMAILS` passa a valer só para `isPlatformAdmin` e para conta sem acesso a time. Gestor e leitor entram pelo acesso ao time, como o colaborador. `accountTier` ganhou o nível `admin`; a regra está em `tierPassesAllowlist`/`passesAllowlist` (`src/server/account-tier.ts`), usada no login (`credentials.ts`), em `getCurrentUser`, no portal (`requireMemberContext`) e na chave da API. O token ganha `platformAdmin`; o middleware exige a lista só com ela (token anterior, sem a marca, continua exigindo — sessões abertas não mudam). `user:create`, `user:password` e `team:create` não pedem mais o e-mail na lista para gestor e leitor. Testes em `tests/access.test.ts` (sem banco).
+
+**C32 — Desfecho "Não necessário" (03/12/2026)**
+- Pedido do Jeff (Treinamento): combinado que não foi feito e deixou de ser necessário. Por decisão do usuário: fora da conta do cumprimento, com o porquê obrigatório; marcam o gestor e o scrum master na daily, o colaborador no portal e todos na extensão; só no Treinamento.
+- Migration aditiva `20261203120000_not_needed_outcome`: valor `NOT_NEEDED` em `CheckinOutcome` e o módulo `AGREEMENT_NOT_NEEDED` ("Não necessário") ligado só no time `treinamento` (idempotente). O CHECK do checkin que já exigia texto fora de DONE cobre o porquê.
+- Daily do gestor (criação e edição, tecla D) e do scrum master: quarto desfecho, neutro, com o campo "Por que não é mais necessário"; título riscado; sem reagendar, substituir, motivo nem troca de pessoa. Grava CANCELLED com o porquê, checkin NOT_NEEDED, a contagem na linha DAILY da timeline e na auditoria. Detalhe da daily, histórico do combinado, PDF ("Não é mais necessário: …"), WhatsApp (➖) e prévia da daily (contagem só quando houver) mostram o desfecho.
+- Portal e extensão: "Não necessário" no relato (só o porquê); o número do ícone não conta o relatado assim. A extensão recebe `notNeeded` no estado e só mostra o botão com o módulo.
+- Cumprimento: o combinado sai do total (bruto e ajustado) em /agreements/adherence, no perfil, na home, no alerta de queda e na coluna de atenção de /team; `Adherence.notNeeded` conta à parte.
+- Correção junto: o próximo passo do gestor na extensão (C30) lia a observação fora de `src/server/queries`; passou a usar `findWatchForWrite` (escopo e visibilidade) — o teste estático de visibilidade voltou a passar.
+- Testes: `tests/c32.test.ts` (sem banco). A parte de banco da suíte continua sem banco de teste.
 
 ## Backlog de curto prazo
 

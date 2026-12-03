@@ -15,6 +15,7 @@ const OUTCOME_SEVERITY: Record<Detail["reviewed"][number]["outcome"], Severity> 
   DONE: "calm",
   PARTIAL: "attention",
   NOT_DONE: "overdue",
+  NOT_NEEDED: "neutral",
 }
 
 /** Conteúdo de uma daily registrada: revisões, combinados criados, notas e ausências. */

@@ -286,6 +286,8 @@ export async function getDailyForm(ctx: TeamContext, requestedDate: Date = today
     centrals,
     centralsEnabled: hasModule(ctx, MODULES.CENTRALS),
     whyEnabled: hasModule(ctx, MODULES.AGREEMENT_WHY),
+    /** C32: quarto desfecho "Não necessário" na revisão. */
+    notNeededEnabled: hasModule(ctx, MODULES.AGREEMENT_NOT_NEEDED),
     // P21: observação ativa já ligada a cada combinado a revisar (o botão abre a existente).
     watching: await activeWatchByLink(ctx, "agreementId", agreements.map((a) => a.id)),
     // P26: a daily aberta, os relatos ("6 de 9 relataram") e as propostas do time.
@@ -780,6 +782,7 @@ export async function getDailyPreview(ctx: TeamContext, today: Date = todayBusin
       done: count("DONE"),
       partial: count("PARTIAL"),
       notDone: count("NOT_DONE"),
+      notNeeded: count("NOT_NEEDED"),
       created: created.length,
       unreported: due.length,
     },

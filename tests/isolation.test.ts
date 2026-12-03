@@ -1394,6 +1394,7 @@ describe("banco: portal do colaborador (P25) — critério de aceite", async () 
     getMyBlockerReasons: (c) => memberPortal.getMyBlockerReasons(c),
     getMyPortalState: (c) => memberPortal.getMyPortalState(c),
     getMyCentrals: (c) => memberPortal.getMyCentrals(c),
+    getMyNotNeededEnabled: (c) => memberPortal.getMyNotNeededEnabled(c),
     getMyScrumMaster: (c) => memberPortal.getMyScrumMaster(c),
   }
 

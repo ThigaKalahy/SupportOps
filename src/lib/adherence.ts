@@ -64,6 +64,11 @@ export interface AdherenceAgreement {
   reschedules: number
   /** Categoria do último impeditivo com motivo registrado, se houver. */
   lastBlockerCategory: "EXTERNAL" | "INTERNAL" | "CAPACITY" | null
+  /**
+   * C32: encerrado como "Não necessário" (CANCELLED com checkin NOT_NEEDED). Fica FORA do
+   * total — não foi feito, mas deixou de fazer sentido; não pesa contra nem a favor.
+   */
+  notNeeded?: boolean
 }
 
 export interface Adherence {
@@ -75,6 +80,8 @@ export interface Adherence {
   doneLate: number
   stillOpen: number
   cancelled: number
+  /** C32: encerrados como "Não necessário" — fora do total, mostrados à parte. */
+  notNeeded: number
   /** Abertos com prazo original hoje: ainda não contam. */
   pending: number
   adherenceRate: Rate
@@ -89,8 +96,20 @@ export interface Adherence {
 
 const isOpen = (s: AgreementStatusLike) => s === "OPEN" || s === "IN_PROGRESS"
 
-/** O combinado entra no total? (prazo original no período, já chegado, e não pendente hoje). */
-export function isDue(a: Pick<AdherenceAgreement, "status" | "originalDueDate">, today: Date): boolean {
+/**
+ * C32: filtro Prisma que tira do cumprimento o combinado encerrado como "Não necessário"
+ * (CANCELLED com checkin NOT_NEEDED). Usado em `where` de quem conta cumprimento direto no banco.
+ */
+export const COUNTS_FOR_ADHERENCE = {
+  NOT: { status: "CANCELLED", checkins: { some: { outcome: "NOT_NEEDED" } } },
+} as const
+
+/**
+ * O combinado entra no total? (prazo original no período, já chegado, não pendente hoje e
+ * não encerrado como "Não necessário" — C32).
+ */
+export function isDue(a: Pick<AdherenceAgreement, "status" | "originalDueDate" | "notNeeded">, today: Date): boolean {
+  if (a.notNeeded) return false
   return !(isOpen(a.status) && a.originalDueDate.getTime() >= today.getTime())
 }
 
@@ -108,7 +127,8 @@ export function clampPeriod(from: Date, to: Date, today: Date): { from: Date; to
  * dentro do período (o filtro de período é da consulta).
  */
 export function computeAdherence(agreements: AdherenceAgreement[], period: { from: Date; to: Date }, today: Date): Adherence {
-  const due = agreements.filter((a) => isDue(a, today))
+  const counted = agreements.filter((a) => !a.notNeeded)
+  const due = counted.filter((a) => isDue(a, today))
   const onTime = due.filter(isOnTime)
   const doneLate = due.filter((a) => a.status === "DONE" && !isOnTime(a)).length
   const stillOpen = due.filter((a) => isOpen(a.status)).length
@@ -125,7 +145,8 @@ export function computeAdherence(agreements: AdherenceAgreement[], period: { fro
     doneLate,
     stillOpen,
     cancelled,
-    pending: agreements.length - due.length,
+    notNeeded: agreements.length - counted.length,
+    pending: counted.length - due.length,
     adherenceRate: makeRate(onTime.length, due.length),
     adjustedTotal,
     adjustedRate: makeRate(onTime.length, adjustedTotal),

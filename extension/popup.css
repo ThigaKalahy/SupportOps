@@ -70,12 +70,13 @@ ul.list li:last-child { border-bottom: 0; }
 .blocker { font-size: 12px; color: var(--ink-secondary); font-style: italic; overflow-wrap: anywhere; }
 .actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .outcomes { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 4px; overflow: hidden; }
-.seg { border: 0; border-right: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); padding: 4px 10px; font-weight: 500; white-space: nowrap; }
+.seg { border: 0; border-right: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); padding: 4px 8px; font-weight: 500; white-space: nowrap; }
 .seg:last-child { border-right: 0; }
 .seg:hover:not(:disabled) { background: var(--surface-sunken); }
 .seg.done[aria-pressed="true"] { background: var(--calm-wash); color: var(--calm); }
 .seg.partial[aria-pressed="true"] { background: var(--attention-wash); color: var(--attention); }
 .seg.not_done[aria-pressed="true"] { background: var(--overdue-wash); color: var(--overdue); }
+.seg.not_needed[aria-pressed="true"] { background: var(--surface-sunken); color: var(--ink); }
 form.sub { padding: 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface-sunken); }
 .sub-title { font-size: 12px; font-weight: 500; }
 form.card { padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }

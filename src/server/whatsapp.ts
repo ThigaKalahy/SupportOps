@@ -19,7 +19,7 @@
 export interface WhatsAppReview {
   name: string
   title: string
-  outcome: "DONE" | "PARTIAL" | "NOT_DONE"
+  outcome: "DONE" | "PARTIAL" | "NOT_DONE" | "NOT_NEEDED"
   blockerText?: string | null
   /** Data de negócio do novo prazo, quando reagendado. */
   newDueDate?: Date | null
@@ -67,7 +67,7 @@ function createdLine(dailyDate: Date) {
   }
 }
 
-const MARK = { DONE: "✅", PARTIAL: "⚠️", NOT_DONE: "⚠️" } as const
+const MARK = { DONE: "✅", PARTIAL: "⚠️", NOT_DONE: "⚠️", NOT_NEEDED: "➖" } as const
 
 export function buildDailyWhatsApp(daily: WhatsAppDaily): string {
   const team = daily.teamName ? ` · ${clean(daily.teamName)}` : ""
@@ -78,6 +78,11 @@ export function buildDailyWhatsApp(daily: WhatsAppDaily): string {
     for (const r of daily.reviewed) {
       lines.push(`${MARK[r.outcome]} ${clean(r.name)} — ${clean(r.title)}`)
       if (r.outcome === "DONE") continue
+      // C32: encerrado por não ser mais necessário — só o porquê, sem prazo.
+      if (r.outcome === "NOT_NEEDED") {
+        lines.push(`_Não é mais necessário${r.blockerText ? `: ${clean(r.blockerText)}` : ""}_`)
+        continue
+      }
       if (r.blockerText) lines.push(`_Impeditivo: ${clean(r.blockerText)}_`)
       if (r.replacement) lines.push(`_Substituído por: ${clean(r.replacement.title)} — ${dayMonth(r.replacement.dueDate)}_`)
       else if (r.newDueDate) lines.push(`_Novo prazo: ${dayMonth(r.newDueDate)}_`)

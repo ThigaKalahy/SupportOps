@@ -19,6 +19,7 @@ import {
   getMyBlockerReasons,
   getMyCentrals,
   getMyLastDailyRecord,
+  getMyNotNeededEnabled,
   getMyOpenAgreements,
   getMyPortalState,
   getMyScrumMaster,
@@ -66,7 +67,7 @@ export default async function MemberHomePage() {
     scrumMaster = await getMyScrumMaster(ctx)
   }
 
-  const [open, last, history, reasons, centrals, state, ownPassword, colleagues] = await Promise.all([
+  const [open, last, history, reasons, centrals, state, ownPassword, colleagues, notNeeded] = await Promise.all([
     getMyOpenAgreements(ctx),
     getMyLastDailyRecord(ctx),
     getMyAgreementHistory(ctx, 20),
@@ -75,6 +76,7 @@ export default async function MemberHomePage() {
     getMyPortalState(ctx),
     hasChosenOwnPassword(ctx.userId),
     getTransferTargets(ctx),
+    getMyNotNeededEnabled(ctx),
   ])
 
   // P26: a parte viva (relato, propostas, travamento) recomeça quando chega uma daily nova.
@@ -86,6 +88,7 @@ export default async function MemberHomePage() {
       reasons={reasons}
       centrals={centrals}
       colleagues={colleagues}
+      notNeeded={notNeeded}
       header={
         <>
           <PortalHeader name={ctx.preferredName} ownPassword={ownPassword} alsoManager={ctx.alsoManager} />

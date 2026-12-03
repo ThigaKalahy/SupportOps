@@ -22,8 +22,8 @@ export interface ExtensionAgreement {
   /** Vence hoje. */
   today: boolean
   /** O relato ainda não capturado por uma daily (o gestor relata Parcial/Não feito; o Feito dele conclui). */
-  reported: "DONE" | "PARTIAL" | "NOT_DONE" | null
-  /** O impeditivo do relato Parcial/Não feito, quando há. */
+  reported: "DONE" | "PARTIAL" | "NOT_DONE" | "NOT_NEEDED" | null
+  /** O impeditivo do relato Parcial/Não feito (ou o porquê do Não necessário), quando há. */
   blocker: string | null
 }
 
@@ -35,15 +35,17 @@ export interface ExtensionState {
   locked: boolean
   canWrite: boolean
   agreements: ExtensionAgreement[]
-  /** O número do ícone: vencidos + vencem hoje, fora os já relatados como feitos. */
+  /** O número do ícone: vencidos + vencem hoje, fora os já relatados como feitos ou não necessários. */
   counts: { overdue: number; today: number }
   /** Onde abrir no site. */
   home: "/me" | "/"
   /** Motivos de impeditivo ativos do time, para o relato Parcial / Não feito. */
   reasons: { id: string; label: string }[]
+  /** C32: o time usa o desfecho "Não necessário". */
+  notNeeded: boolean
 }
 
-/** Relato Parcial / Não feito pela extensão (o Feito tem a própria porta). */
+/** Relato Parcial / Não feito (ou Não necessário, C32) pela extensão (o Feito tem a própria porta). */
 export interface ExtensionReportInput {
   outcome: unknown
   blockerText: unknown
@@ -64,7 +66,7 @@ export function toneOf(deadline: DeadlineSeverity): ExtensionTone {
 }
 
 export function countsOf(agreements: ExtensionAgreement[]): ExtensionState["counts"] {
-  const pending = agreements.filter((a) => a.reported !== "DONE")
+  const pending = agreements.filter((a) => a.reported !== "DONE" && a.reported !== "NOT_NEEDED")
   return { overdue: pending.filter((a) => a.overdue).length, today: pending.filter((a) => a.today).length }
 }
 

@@ -38,6 +38,7 @@ const OUTCOME_SEVERITY: Record<AgreementCheckinRow["outcome"], Severity> = {
   DONE: "calm",
   PARTIAL: "attention",
   NOT_DONE: "overdue",
+  NOT_NEEDED: "neutral",
 }
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {

@@ -20,12 +20,15 @@ const C = labels.conductDaily
 
 /** C24: os rótulos da troca são os da daily do gestor. */
 const T = labels.dailies.review
-type Outcome = "DONE" | "PARTIAL" | "NOT_DONE"
-const OUTCOMES: Outcome[] = ["DONE", "PARTIAL", "NOT_DONE"]
+type Outcome = "DONE" | "PARTIAL" | "NOT_DONE" | "NOT_NEEDED"
+const BASE_OUTCOMES: Outcome[] = ["DONE", "PARTIAL", "NOT_DONE"]
+/** C32: quarto desfecho, só com o módulo do time. */
+const WITH_NOT_NEEDED: Outcome[] = [...BASE_OUTCOMES, "NOT_NEEDED"]
 const SELECTED: Record<Outcome, string> = {
   DONE: "border-calm bg-calm-wash text-calm",
   PARTIAL: "border-attention bg-attention-wash text-attention",
   NOT_DONE: "border-overdue bg-overdue-wash text-overdue",
+  NOT_NEEDED: "border-line-strong bg-surface-sunken text-ink",
 }
 const NO_REASON = "__none__"
 const listClass = "flex flex-col divide-y divide-line rounded-lg border border-line bg-surface"
@@ -89,6 +92,7 @@ export function OpenConductButton() {
 export function ConductDailyForm({ data }: { data: Mine }) {
   // C25: quem recebe combinado — as pessoas da presença e os gestores do time.
   const responsibles = [...data.members, ...data.managers]
+  const OUTCOMES = data.notNeededEnabled ? WITH_NOT_NEEDED : BASE_OUTCOMES
   const router = useRouter()
   const [pending, startTransition] = React.useTransition()
   const [reviews, setReviews] = React.useState<Record<string, Review>>(() =>
@@ -141,7 +145,7 @@ export function ConductDailyForm({ data }: { data: Mine }) {
     // C24: troca de pessoa só sem Feito (o combinado continua aberto).
     const moved = data.reviews.filter((r) => {
       const state = reviews[r.id]!
-      return state.transferOpen && state.transferTo && state.outcome !== "DONE"
+      return state.transferOpen && state.transferTo && state.outcome !== "DONE" && state.outcome !== "NOT_NEEDED"
     })
     setError(null)
     setErrors({})
@@ -220,7 +224,7 @@ export function ConductDailyForm({ data }: { data: Mine }) {
                             <span>{a.report ? fill(C.reported, { outcome: enumLabel("checkinOutcome", a.report.outcome) }) : C.notReported}</span>
                           </p>
                         </div>
-                        <div role="group" aria-label={a.title} className="grid grid-cols-3 gap-2">
+                        <div role="group" aria-label={a.title} className={cn("grid gap-2", OUTCOMES.length === 4 ? "grid-cols-2" : "grid-cols-3")}>
                           {OUTCOMES.map((o) => (
                             <button
                               key={o}
@@ -289,6 +293,22 @@ export function ConductDailyForm({ data }: { data: Mine }) {
                             </Button>
                           </div>
                         ) : null}
+                        {r.outcome === "NOT_NEEDED" ? (
+                          <div className="flex flex-col gap-1">
+                            <Input
+                              value={r.blockerText}
+                              maxLength={300}
+                              autoComplete="off"
+                              placeholder={T.notNeededPlaceholder}
+                              aria-label={T.notNeededReason}
+                              aria-invalid={err("blockerText") ? true : undefined}
+                              className="min-h-11"
+                              onChange={(e) => patch(a.id, { blockerText: e.target.value })}
+                            />
+                            {err("blockerText") ? <p className="text-xs text-overdue">{err("blockerText")}</p> : null}
+                            <p className="text-xs text-ink-secondary">{T.notNeededHint}</p>
+                          </div>
+                        ) : null}
                         {r.outcome === "PARTIAL" || r.outcome === "NOT_DONE" ? (
                           <div className="flex flex-col gap-2">
                             <Input
@@ -321,7 +341,7 @@ export function ConductDailyForm({ data }: { data: Mine }) {
                             {err("newDueDate") ? <p className="text-xs text-overdue">{err("newDueDate")}</p> : null}
                           </div>
                         ) : null}
-                        {r.outcome !== "DONE" && responsibles.some((m) => m.id !== a.member.id) ? (
+                        {r.outcome !== "DONE" && r.outcome !== "NOT_NEEDED" && responsibles.some((m) => m.id !== a.member.id) ? (
                           r.transferOpen ? (
                             <div className="flex flex-col gap-2 rounded-lg border border-line bg-surface-sunken/60 p-3">
                               <Select value={r.transferTo} onValueChange={(v) => patch(a.id, { transferTo: v })}>

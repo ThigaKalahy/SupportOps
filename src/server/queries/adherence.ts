@@ -47,7 +47,7 @@ async function loadAgreements(ctx: TeamContext, memberId: string | null, from: D
       completedAt: true,
       checkins: {
         orderBy: [{ daily: { date: "asc" } }, { createdAt: "asc" }],
-        select: { newDueDate: true, blockerReason: { select: { category: true } } },
+        select: { newDueDate: true, outcome: true, blockerReason: { select: { category: true } } },
       },
     },
   })
@@ -59,6 +59,7 @@ async function loadAgreements(ctx: TeamContext, memberId: string | null, from: D
     completedAt: r.completedAt,
     reschedules: r.checkins.filter((c) => c.newDueDate !== null).length,
     lastBlockerCategory: r.checkins.findLast((c) => c.blockerReason !== null)?.blockerReason?.category ?? null,
+    notNeeded: r.status === "CANCELLED" && r.checkins.some((c) => c.outcome === "NOT_NEEDED"),
   }))
 }
 

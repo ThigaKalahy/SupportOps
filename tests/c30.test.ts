@@ -76,7 +76,8 @@ describe("C30 — a porta da extensão", () => {
     const src = read("src", "server", "extension-manager.ts")
     const body = src.slice(src.indexOf("export async function managerNextStep"))
     assert.ok(body.indexOf("notYours") < body.indexOf("createAgreementRecord("))
-    assert.match(body, /status: "ACTIVE"/, "observação herdada só se continua ativa")
+    assert.match(body, /status === "ACTIVE"/, "observação herdada só se continua ativa")
+    assert.match(body, /findWatchForWrite\(ctx,/, "pela query da observação (visibilidade)")
   })
 
   test("o número do ícone conta vencidos e de hoje, fora os já relatados como feitos", () => {

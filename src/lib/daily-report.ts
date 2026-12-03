@@ -157,7 +157,8 @@ export function buildDailyPdf(daily: DailyReportInput, watch: DailyReportWatch[]
         if (r.outcome !== "DONE") {
           const details: string[] = []
           if (r.why) details.push(fill(P.why, { text: r.why }))
-          if (r.blockerText) details.push(fill(P.blockerText, { text: r.reason ? `${r.blockerText} (${r.reason})` : r.blockerText }))
+          if (r.blockerText && r.outcome === "NOT_NEEDED") details.push(fill(P.notNeededText, { text: r.blockerText }))
+          else if (r.blockerText) details.push(fill(P.blockerText, { text: r.reason ? `${r.blockerText} (${r.reason})` : r.blockerText }))
           if (r.replacement) details.push(fill(P.replacedBy, { title: r.replacement.title, date: dayMonth(r.replacement.dueDate) }))
           else if (r.newDueDate) details.push(fill(P.newDue, { date: dayMonth(r.newDueDate) }))
           if (details.length) runs.push({ text: `. ${details.join(". ")}`, gray: 0.25 })

@@ -1,6 +1,6 @@
 import type { TimelineEventType } from "@prisma/client"
 
-import { isDue, isOnTime, makeRate, monthStart, type Rate } from "../../lib/adherence.ts"
+import { COUNTS_FOR_ADHERENCE, isDue, isOnTime, makeRate, monthStart, type Rate } from "../../lib/adherence.ts"
 
 import { db } from "../db.ts"
 import { teamScope, type TeamContext } from "../scope.ts"
@@ -90,7 +90,8 @@ export async function getTodayPanel(ctx: TeamContext, today: Date): Promise<Toda
     db.oneOnOne.count({ where: { ...scope, member: people, ...visibilityFilter(ctx), date: { gte: month, lte: today } } }),
     db.feedback.count({ where: { ...scope, member: people, ...visibilityFilter(ctx), date: { gte: month, lte: today } } }),
     db.agreement.findMany({
-      where: { ...scope, member: people, originalDueDate: { gte: month, lte: today } },
+      // C32: "Não necessário" fica fora do cumprimento.
+      where: { ...scope, member: people, originalDueDate: { gte: month, lte: today }, ...COUNTS_FOR_ADHERENCE },
       select: { status: true, originalDueDate: true, completedAt: true },
     }),
     db.agreement.findMany({

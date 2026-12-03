@@ -241,18 +241,20 @@ interface DailyParticipationLike {
   blocker: string | null
   authorUserId: string
   /** Desfechos dos combinados da pessoa revisados nesta daily. */
-  reviewed?: { DONE: number; PARTIAL: number; NOT_DONE: number }
+  reviewed?: { DONE: number; PARTIAL: number; NOT_DONE: number; NOT_NEEDED?: number }
 }
 
 /** "Revisão de 3 combinados: 2 feitos, 1 parcial". */
-export function dailyReviewText(reviewed: { DONE: number; PARTIAL: number; NOT_DONE: number }): string | null {
+export function dailyReviewText(reviewed: { DONE: number; PARTIAL: number; NOT_DONE: number; NOT_NEEDED?: number }): string | null {
   const parts = labels.timeline.dailyReviewParts
-  const total = reviewed.DONE + reviewed.PARTIAL + reviewed.NOT_DONE
+  const notNeeded = reviewed.NOT_NEEDED ?? 0
+  const total = reviewed.DONE + reviewed.PARTIAL + reviewed.NOT_DONE + notNeeded
   if (total === 0) return null
   const detail = [
     reviewed.DONE ? fill(reviewed.DONE === 1 ? parts.done : parts.doneMany, { count: reviewed.DONE }) : null,
     reviewed.PARTIAL ? fill(reviewed.PARTIAL === 1 ? parts.partial : parts.partialMany, { count: reviewed.PARTIAL }) : null,
     reviewed.NOT_DONE ? fill(reviewed.NOT_DONE === 1 ? parts.notDone : parts.notDoneMany, { count: reviewed.NOT_DONE }) : null,
+    notNeeded ? fill(notNeeded === 1 ? parts.notNeeded : parts.notNeededMany, { count: notNeeded }) : null,
   ]
     .filter(Boolean)
     .join(", ")

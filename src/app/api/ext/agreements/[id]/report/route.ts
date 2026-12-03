@@ -8,6 +8,7 @@ type Params = { params: Promise<{ id: string }> }
 
 /**
  * C30: "Parcial" ou "Não feito", com o impeditivo (obrigatório), o motivo e o prazo sugerido.
+ * C32: "Não necessário" (com o módulo), só com o porquê.
  * É relato: a próxima daily captura e decide (o prazo só muda lá — D12).
  */
 export async function POST(request: Request, { params }: Params) {

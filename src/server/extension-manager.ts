@@ -9,7 +9,10 @@ import { auditOf, writeAudit } from "./audit.ts"
 import { db } from "./db.ts"
 import { countsOf, dueLabelOf, toneOf, type ExtensionAgreement, type ExtensionAgreementInput, type ExtensionReportInput, type ExtensionState } from "./extension-types.ts"
 import { getMyAgreements } from "./queries/agreements.ts"
-import { canWrite, teamScope, type TeamContext } from "./scope.ts"
+import { findWatchForWrite } from "./queries/watch.ts"
+import { MODULES } from "../lib/modules.ts"
+
+import { canWrite, hasModule, teamScope, type TeamContext } from "./scope.ts"
 
 /**
  * C30 — a extensão do Chrome, do lado do GESTOR: os combinados dele no time ativo, os mesmos do
@@ -17,7 +20,7 @@ import { canWrite, teamScope, type TeamContext } from "./scope.ts"
  * dele — C25/C27). Só o combinado que está com ele — nunca o do time, mesmo que o nível permitisse.
  *
  * - Feito: conclui na hora (como o "Concluir" da home) e oferece o próximo passo.
- * - Parcial / Não feito: relato pendente (`AgreementSelfReport`) que a próxima daily captura e
+ * - Parcial / Não feito (e Não necessário, C32, com o módulo): relato pendente (`AgreementSelfReport`) que a próxima daily captura e
  *   já traz preenchido na revisão, como o do time. O prazo não muda aqui (D12): só sugerido.
  */
 
@@ -73,6 +76,7 @@ export async function managerExtensionState(ctx: TeamContext): Promise<Extension
     counts: countsOf(agreements),
     home: "/",
     reasons,
+    notNeeded: hasModule(ctx, MODULES.AGREEMENT_NOT_NEEDED),
   }
 }
 
@@ -118,9 +122,12 @@ export async function managerReportOwn(ctx: TeamContext, agreementId: string, in
   const data = parsed.data
   // O Feito do gestor conclui (outra porta); aqui só o que a daily vai revisar.
   if (data.outcome === "DONE") return { ok: false as const, error: labels.extension.refused }
+  // C32: "Não necessário" só com o módulo; leva só o porquê (sem motivo nem prazo).
+  const notNeeded = data.outcome === "NOT_NEEDED"
+  if (notNeeded && !hasModule(ctx, MODULES.AGREEMENT_NOT_NEEDED)) return { ok: false as const, error: labels.memberPortal.validation.notNeededOff }
   const agreement = await ownAgreement(ctx, agreementId, OPEN)
   if (!agreement) return { ok: false as const, error: labels.extension.notYours }
-  const reasonId = data.blockerReasonId || null
+  const reasonId = notNeeded ? null : data.blockerReasonId || null
   if (reasonId && !(await db.blockerReason.findFirst({ where: { ...teamScope(ctx), id: reasonId, isActive: true }, select: { id: true } }))) {
     return { ok: false as const, error: labels.validation.generic }
   }
@@ -128,7 +135,7 @@ export async function managerReportOwn(ctx: TeamContext, agreementId: string, in
     outcome: data.outcome,
     blockerText: data.blockerText,
     blockerReasonId: reasonId,
-    suggestedDueDate: data.suggestedDueDate ? parseDisplayDate(data.suggestedDueDate) : null,
+    suggestedDueDate: !notNeeded && data.suggestedDueDate ? parseDisplayDate(data.suggestedDueDate) : null,
   }
   try {
     return await db.$transaction(async (tx) => {
@@ -172,9 +179,9 @@ export async function managerUndoReport(ctx: TeamContext, agreementId: string) {
 export async function managerNextStep(ctx: TeamContext, agreementId: string, input: ExtensionAgreementInput) {
   const origin = await ownAgreement(ctx, agreementId, [...OPEN, "DONE"])
   if (!origin) return { ok: false as const, error: labels.extension.notYours }
-  const watch = origin.watchItemId
-    ? await db.watchItem.findFirst({ where: { ...teamScope(ctx), id: origin.watchItemId, status: "ACTIVE" }, select: { id: true } })
-    : null
+  // Pela query da observação (escopo e visibilidade — leitura sensível só em src/server/queries).
+  const found = origin.watchItemId ? await findWatchForWrite(ctx, origin.watchItemId) : null
+  const watch = found?.status === "ACTIVE" ? found : null
   return createAgreementRecord(ctx, {
     memberId: origin.memberId,
     title: input.title,
