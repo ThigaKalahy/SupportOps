@@ -267,7 +267,7 @@ O grupo de rotas `(member)` tem layout próprio: sem sidebar, sem barra de conte
 
 - `ALLOWED_EMAILS` é uma allowlist rígida verificada no callback de signIn, ANTES de qualquer verificação de senha, para a conta com `isPlatformAdmin` (e para conta sem acesso a time nenhum). Nenhum desses e-mails fora dela autentica, mesmo com passwordHash válido no banco. É o kill switch do administrador — remover o e-mail da variável revoga o acesso dele imediatamente — e a segunda barreira caso alguém com acesso ao banco marque `isPlatformAdmin`. Gestor, leitor e colaborador dispensam a lista desde o C31 (ver "Modelo de acesso"): o corte deles é revogar o `TeamAccess` ou desativar a conta (`User.isActive`).
 - Autenticação é e-mail + senha com hash bcryptjs cost 12. Senha nunca em texto.
-- Não existe cadastro público, convite por e-mail ou recuperação de senha. Usuários são criados exclusivamente por `pnpm user:create`, `pnpm user:password` e, para colaboradores, `pnpm member:invite`. Com a sessão aberta e a senha atual, a pessoa troca a própria senha (C18).
+- Não existe cadastro público, convite por e-mail ou recuperação de senha. Usuários são criados exclusivamente por `pnpm user:create`, `pnpm user:password` e, para colaboradores, `pnpm member:invite`. Com a sessão aberta e a senha atual, a pessoa troca a própria senha (C18). O gestor do time gera uma senha nova para a pessoa do time cuja conta é só de portal (C33, decisão do usuário em 03/12/2026): pessoa ativa, conta ativa, MEMBER neste time e nenhum outro nível em time nenhum, nem administrador (`passwordResetTarget`); a senha aparece uma vez no modal, só o hash é gravado, auditado `user.password.reset` com `via: "manager"`. Conta de gestor, leitor ou administrador continua só com `pnpm user:password`.
 - Erro de login genérico e idêntico para e-mail inexistente e senha errada: "E-mail ou senha inválidos".
 - `bcrypt.compare` roda SEMPRE, inclusive com e-mail inexistente (contra hash descartável), para não vazar quais contas existem por tempo de resposta.
 - 5 tentativas falhas bloqueiam a conta por 15 minutos.
@@ -750,6 +750,12 @@ Atualize esta seção ao final de cada fase entregue, listando o que passou a ex
 - Cumprimento: o combinado sai do total (bruto e ajustado) em /agreements/adherence, no perfil, na home, no alerta de queda e na coluna de atenção de /team; `Adherence.notNeeded` conta à parte.
 - Correção junto: o próximo passo do gestor na extensão (C30) lia a observação fora de `src/server/queries`; passou a usar `findWatchForWrite` (escopo e visibilidade) — o teste estático de visibilidade voltou a passar.
 - Testes: `tests/c32.test.ts` (sem banco). A parte de banco da suíte continua sem banco de teste.
+
+**C33 — Gestor gera senha nova da pessoa do time (03/12/2026)**
+- Por decisão do usuário (o gestor não depende mais do administrador para a senha do colaborador): "Gerar nova senha" no menu (…) do perfil da pessoa, só para quem escreve no time e só quando a conta é de portal (`passwordResetTarget` em `src/server/queries/members.ts`: pessoa ativa do time com login, conta ativa, MEMBER neste time, nenhum nível de gestor/leitor em time nenhum, não administrador). Ausente nos outros casos.
+- Modal do app em dois passos (`ResetPasswordDialog`, `src/components/member/reset-password-dialog.tsx`): confirmação com botão de perigo e foco em Cancelar ("a senha atual deixa de funcionar na hora"); depois, o e-mail de acesso e a senha UMA vez, com "Copiar senha". Fechar descarta.
+- `resetMemberPasswordRecord` (`src/server/members.ts`) + action `resetMemberPassword`: `requireManager`, senha aleatória (a mesma do `pnpm user:password`), só o hash, tentativas zeradas e conta desbloqueada, auditoria `user.password.reset` sem senha nem hash. A pessoa volta à "senha provisória" do portal (C18) e pode trocar. Sessões já abertas da pessoa continuam (JWT) até expirarem.
+- Testes: `tests/c33.test.ts` (sem banco); as duas funções nas tabelas de `tests/isolation.test.ts` (parte de banco sem banco de teste).
 
 ## Backlog de curto prazo
 

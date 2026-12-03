@@ -7,7 +7,7 @@ import { CrumbLabel } from "@/components/shell/crumb-label"
 import { RouteTabs } from "@/components/ui/route-tabs"
 import { labels } from "@/lib/labels"
 import { canWrite } from "@/server/scope"
-import { getMemberForEdit, getMemberFormCatalogs } from "@/server/queries/members"
+import { getMemberForEdit, getMemberFormCatalogs, passwordResetTarget } from "@/server/queries/members"
 
 import { ProfileHeader } from "./_components/profile-header"
 import { loadProfile } from "./data"
@@ -30,9 +30,9 @@ export default async function MemberLayout({ children, params }: Params & { chil
 
   // Pessoa desativada: perfil só de leitura (o histórico continua acessível).
   const writable = canWrite(ctx) && profile.status !== "INACTIVE"
-  const [catalogs, forEdit] = writable
-    ? await Promise.all([getMemberFormCatalogs(ctx), getMemberForEdit(ctx, profile.id)])
-    : [null, null]
+  const [catalogs, forEdit, resetTarget] = writable
+    ? await Promise.all([getMemberFormCatalogs(ctx), getMemberForEdit(ctx, profile.id), passwordResetTarget(ctx, profile.id)])
+    : [null, null, null]
 
   const base = `/team/${profile.id}`
   const T = labels.profile.tabs
@@ -45,7 +45,7 @@ export default async function MemberLayout({ children, params }: Params & { chil
           profile={profile}
           actions={
             catalogs && forEdit ? (
-              <ProfileActions member={forEdit} catalogs={catalogs} />
+              <ProfileActions member={forEdit} catalogs={catalogs} canResetPassword={resetTarget !== null} />
             ) : canWrite(ctx) && profile.status === "INACTIVE" ? (
               <ReactivateMemberButton member={{ id: profile.id, preferredName: profile.preferredName }} />
             ) : null

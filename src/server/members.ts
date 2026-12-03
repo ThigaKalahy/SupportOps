@@ -15,6 +15,8 @@ import {
 } from "../lib/validators/member.ts"
 
 import { auditOf, writeAudit } from "./audit.ts"
+import { generatePassword, hashPassword } from "./password.ts"
+import { passwordResetTarget } from "./queries/members.ts"
 import { db } from "./db.ts"
 import { recordTimelineEvents, timelineEventFor } from "./timeline.ts"
 import { requireManager, teamScope, type TeamContext } from "./scope.ts"
@@ -382,4 +384,40 @@ export async function updateManagerSummaryRecord(ctx: Writer, input: unknown): P
     )
   })
   return { ok: true }
+}
+
+export type PasswordResetResult = { ok: true; password: string; email: string } | { ok: false; error: string }
+
+/**
+ * C33 — o gestor gera uma senha nova para a pessoa do time (só conta de portal: ver
+ * `passwordResetTarget`). Mesma regra do `pnpm user:password`: senha aleatória mostrada UMA
+ * vez, só o hash gravado, tentativas zeradas e conta desbloqueada. A pessoa volta à "senha
+ * provisória" do portal (C18) e pode trocá-la. Auditado sem a senha nem o hash.
+ */
+export async function resetMemberPasswordRecord(ctx: Writer, input: unknown): Promise<PasswordResetResult> {
+  requireManager(ctx)
+  const memberId = typeof input === "object" && input !== null && "memberId" in input ? (input as { memberId: unknown }).memberId : null
+  if (typeof memberId !== "string" || !memberId) return { ok: false, error: labels.validation.generic }
+  const target = await passwordResetTarget(ctx, memberId)
+  if (!target) return { ok: false, error: labels.team.passwordDialog.notAllowed }
+
+  const password = generatePassword()
+  const passwordHash = await hashPassword(password)
+  await db.$transaction(async (tx) => {
+    await tx.user.update({
+      where: { id: target.userId },
+      data: { passwordHash, passwordUpdatedAt: new Date(), failedLoginAttempts: 0, lockedUntil: null },
+    })
+    await writeAudit(
+      {
+        action: "user.password.reset",
+        entity: "User",
+        entityId: target.userId,
+        before: { lockedUntil: target.lockedUntil?.toISOString() ?? null },
+        after: { via: "manager", memberId: target.memberId, unlocked: true },
+      },
+      auditOf(ctx, tx),
+    )
+  })
+  return { ok: true, password, email: target.email }
 }

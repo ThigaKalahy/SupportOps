@@ -651,6 +651,20 @@ export const labels = {
       reason: "Motivo da saída",
       confirm: "Desativar pessoa",
     },
+    passwordDialog: {
+      title: "Gerar nova senha para {name}?",
+      description:
+        "A senha atual de {name} deixa de funcionar na hora. A nova aparece uma vez só, aqui: copie e entregue para a pessoa, que pode trocá-la depois pelo portal.",
+      confirm: "Gerar nova senha",
+      doneTitle: "Nova senha de {name}",
+      doneHint: "Mostrada só agora. Depois de fechar, não dá para ver de novo — só gerar outra.",
+      email: "E-mail de acesso",
+      password: "Senha",
+      copy: "Copiar senha",
+      copied: "Copiada",
+      close: "Fechar",
+      notAllowed: "A senha desta conta só pode ser trocada pelo administrador.",
+    },
     reactivate: "Reativar",
     reactivateDialog: {
       title: "Reativar {name}?",
@@ -888,6 +902,7 @@ export const labels = {
       note: "Anotação",
       edit: "Editar cadastro",
       deactivate: "Desativar pessoa",
+      resetPassword: "Gerar nova senha",
       record: "Registrar",
       more: "Mais ações",
     },

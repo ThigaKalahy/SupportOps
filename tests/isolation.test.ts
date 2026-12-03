@@ -68,6 +68,7 @@ import {
   createMemberRecord,
   deactivateMemberRecord,
   reactivateMemberRecord,
+  resetMemberPasswordRecord,
   updateManagerSummaryRecord,
   updateMemberRecord,
 } from "../src/server/members.ts"
@@ -834,6 +835,7 @@ const QUERIES: Record<string, Invoke> = {
   listTeamMembers: (c) => members.listTeamMembers(c),
   getMemberFormCatalogs: (c) => members.getMemberFormCatalogs(c),
   getMemberForEdit: async (c, own, other) => [await members.getMemberForEdit(c, own.member), await members.getMemberForEdit(c, other.member)],
+  passwordResetTarget: async (c, own, other) => [await members.passwordResetTarget(c, own.member), await members.passwordResetTarget(c, other.member)],
   listMembersForEdit: (c, own, other) => members.listMembersForEdit(c, [own.member, other.member]),
   // priority-validations.ts
   getValidationFormData: (c) => validations.getValidationFormData(c),
@@ -973,6 +975,7 @@ const WRITES: Record<string, (ctx: TeamContext, own: TeamFixture) => Promise<unk
   updateMemberRecord: (c, o) => updateMemberRecord(c, { id: o.member }),
   deactivateMemberRecord: (c, o) => deactivateMemberRecord(c, { id: o.member, reason: "x" }),
   reactivateMemberRecord: (c, o) => reactivateMemberRecord(c, { id: o.member, reason: "x" }),
+  resetMemberPasswordRecord: (c, o) => resetMemberPasswordRecord(c, { memberId: o.member }),
   updateManagerSummaryRecord: (c, o) => updateManagerSummaryRecord(c, { id: o.member, summary: "x" }),
   createValidationRecord: (c) => createValidationRecord(c, {}),
   updateValidationRecord: (c, o) => updateValidationRecord(c, { id: o.validation }),

@@ -10,7 +10,7 @@ import { buildDailyWhatsApp, type WhatsAppDaily } from "@/server/whatsapp"
 const W = labels.dailies.whatsapp
 
 /** Copia texto: Clipboard API; sem ela (HTTP, permissão negada), textarea oculta + execCommand. */
-async function copyText(text: string): Promise<boolean> {
+export async function copyText(text: string): Promise<boolean> {
   try {
     if (navigator.clipboard && window.isSecureContext) {
       await navigator.clipboard.writeText(text)

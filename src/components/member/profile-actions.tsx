@@ -3,6 +3,7 @@
 import * as React from "react"
 import {
   EllipsisIcon,
+  KeyRoundIcon,
   ListPlusIcon,
   MessageSquareTextIcon,
   NotebookPenIcon,
@@ -28,10 +29,11 @@ import type { MemberForEdit, MemberFormCatalogs } from "@/server/queries/members
 
 import { DeactivateMemberDialog } from "./deactivate-member-dialog"
 import { MemberDialog } from "./member-dialog"
+import { ResetPasswordDialog } from "./reset-password-dialog"
 
 const A = labels.profile.actions
 
-type DialogKind = "oneOnOne" | "feedback" | "agreement" | "note" | "edit" | "deactivate"
+type DialogKind = "oneOnOne" | "feedback" | "agreement" | "note" | "edit" | "deactivate" | "password"
 
 const RECORD_ACTIONS = [
   { kind: "oneOnOne", label: A.oneOnOne, icon: UsersRoundIcon },
@@ -49,9 +51,12 @@ const RECORD_ACTIONS = [
 export function ProfileActions({
   member,
   catalogs,
+  canResetPassword = false,
 }: {
   member: MemberForEdit
   catalogs: MemberFormCatalogs
+  /** C33: a pessoa tem login só do portal neste time — o gestor pode gerar uma senha nova. */
+  canResetPassword?: boolean
 }) {
   const target = { id: member.id, preferredName: member.preferredName }
   const [dialog, setDialogState] = React.useState<DialogKind | null>(null)
@@ -114,6 +119,15 @@ export function ProfileActions({
               {A.edit}
             </DropdownMenuItem>
             <DropdownMenuSeparator className="xl:hidden" />
+            {canResetPassword ? (
+              <>
+                <DropdownMenuItem onSelect={() => setDialog("password")}>
+                  <KeyRoundIcon />
+                  {A.resetPassword}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+              </>
+            ) : null}
             <DropdownMenuItem variant="destructive" onSelect={() => setDialog("deactivate")}>
               {A.deactivate}
             </DropdownMenuItem>
@@ -126,6 +140,7 @@ export function ProfileActions({
       <NoteDialog open={dialog === "note"} onOpenChange={close} member={target} />
       {dialog === "edit" ? <MemberDialog open onOpenChange={close} catalogs={catalogs} member={member} /> : null}
       {dialog === "deactivate" ? <DeactivateMemberDialog open onOpenChange={close} member={target} /> : null}
+      {dialog === "password" ? <ResetPasswordDialog open onOpenChange={close} member={target} /> : null}
     </>
   )
 }

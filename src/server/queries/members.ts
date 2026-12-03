@@ -3,6 +3,7 @@ import { Prisma, type MemberStatus } from "@prisma/client"
 import { trendWindows } from "../../lib/adherence.ts"
 import type { AlertThresholds } from "../../lib/alert-thresholds.ts"
 import { todayBusinessDate } from "../../lib/dates.ts"
+import { accountTier } from "../account-tier.ts"
 import { memberAttention, type MemberAttention } from "../alerts.ts"
 import { db } from "../db.ts"
 import { teamScope, teamSql, type TeamContext } from "../scope.ts"
@@ -261,4 +262,27 @@ export async function listMembersForEdit(ctx: TeamContext, ids: string[]): Promi
       },
     ]),
   )
+}
+
+/**
+ * C33 — conta cuja senha o gestor do time pode refazer (decisão do usuário em 03/12/2026):
+ * a pessoa ATIVA deste time, com login do portal ligado (`TeamMember.userId`), conta ativa,
+ * acesso MEMBER neste time e NENHUM outro nível em time nenhum (nem administrador). Conta de
+ * gestor ou leitor continua só com `pnpm user:password` — senão um gestor tomaria a conta de
+ * outro gestor. null = a ação não existe para esta pessoa.
+ */
+export async function passwordResetTarget(ctx: TeamContext, memberId: string) {
+  const member = await db.teamMember.findFirst({
+    where: { ...teamScope(ctx), id: memberId, deletedAt: null, status: { not: "INACTIVE" } },
+    select: { id: true, preferredName: true, userId: true },
+  })
+  if (!member?.userId) return null
+  const user = await db.user.findUnique({
+    where: { id: member.userId },
+    select: { id: true, email: true, isActive: true, isPlatformAdmin: true, organizationId: true, lockedUntil: true },
+  })
+  if (!user?.isActive || user.isPlatformAdmin || user.organizationId !== ctx.organizationId) return null
+  const here = await db.teamAccess.findFirst({ where: { ...teamScope(ctx), userId: user.id, level: "MEMBER", revokedAt: null }, select: { id: true } })
+  if (!here || (await accountTier(user.id, false)) !== "member") return null
+  return { memberId: member.id, preferredName: member.preferredName, userId: user.id, email: user.email, lockedUntil: user.lockedUntil }
 }
