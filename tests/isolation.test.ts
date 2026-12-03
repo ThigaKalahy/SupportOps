@@ -1461,12 +1461,15 @@ describe("banco: portal do colaborador (P25) — critério de aceite", async () 
     await assert.rejects(memberContextFor(MP_USERS.a1, MP_T2), (error: unknown) => error instanceof MemberAccessError && error.reason === "no-access")
   })
 
-  test("allowlist em dois níveis: só colaborador entra fora da lista; gestor fora da lista não", async () => {
+  test("allowlist só do administrador (02/12/2026): colaborador e gestor entram fora da lista pelo acesso ao time", async () => {
     assert.equal(await accountTier(MP_USERS.a1, false), "member")
     assert.equal(await accountTier(MP_USERS.mgr, false), "privileged")
+    assert.equal(await accountTier(MP_USERS.mgr, true), "admin")
     const member = await verifyCredentials(`${MP_USERS.a1}@teste.local`, MP_PASSWORD)
     assert.equal(member?.memberOnly, true)
-    assert.equal(await verifyCredentials(`${MP_USERS.mgr}@teste.local`, MP_PASSWORD), null)
+    const manager = await verifyCredentials(`${MP_USERS.mgr}@teste.local`, MP_PASSWORD)
+    assert.equal(manager?.memberOnly, false)
+    assert.equal(manager?.platformAdmin, false)
   })
 
   test("P26: relato só do próprio combinado aberto; impeditivo obrigatório em Parcial/Não feito", async () => {

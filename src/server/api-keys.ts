@@ -4,7 +4,7 @@ import { labels } from "../lib/labels.ts"
 import { fieldErrorsOf, type ActionResult } from "../lib/validators/fields.ts"
 import { createApiKeySchema, revokeApiKeySchema } from "../lib/validators/teams.ts"
 
-import { isAllowedEmail } from "./allowlist.ts"
+import { passesAllowlist } from "./account-tier.ts"
 import { writeAudit } from "./audit.ts"
 import { db } from "./db.ts"
 import { requirePlatformAdmin, teamContextFor, ScopeError, type TeamContext } from "./scope.ts"
@@ -18,8 +18,8 @@ import { requirePlatformAdmin, teamContextFor, ScopeError, type TeamContext } fr
  *   (32 bytes aleatórios) só é mostrado uma vez. No banco, só o SHA-256 da chave inteira —
  *   alta entropia, então hash rápido basta (não é senha escolhida por gente).
  * - Cada chamada monta o contexto do DONO pelo caminho normal (`teamContextFor`: TeamAccess
- *   não revogado, conta ativa) e confere a allowlist dele: tirar o e-mail de ALLOWED_EMAILS,
- *   revogar o acesso ou desativar a conta derruba a chave junto. Nunca há contexto sem dono.
+ *   não revogado, conta ativa) e confere a allowlist dele (`passesAllowlist`: ALLOWED_EMAILS só para o
+ *   administrador da plataforma): revogar o acesso ou desativar a conta derruba a chave junto. Nunca há contexto sem dono.
  */
 
 const T = labels.settings.teamAdmin.apiKeys
@@ -100,7 +100,7 @@ export async function authenticateApiKey(authorization: string | null): Promise<
   const given = Buffer.from(hash(key[1]!), "hex")
   const stored = Buffer.from(row.keyHash, "hex")
   if (given.length !== stored.length || !timingSafeEqual(given, stored)) return denied
-  if (!isAllowedEmail(row.user.email)) return denied
+  if (!(await passesAllowlist(row.user.id, row.user.email))) return denied
 
   let ctx: TeamContext
   try {

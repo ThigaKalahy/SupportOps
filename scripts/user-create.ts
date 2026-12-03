@@ -9,7 +9,7 @@
  */
 import { z } from "zod"
 
-import { isAllowedEmail, normalizeEmail } from "../src/server/allowlist.ts"
+import { normalizeEmail } from "../src/server/allowlist.ts"
 import { defaultOrganizationId, writeAudit } from "../src/server/audit.ts"
 import { db } from "../src/server/db.ts"
 import { generatePassword, hashPassword } from "../src/server/password.ts"
@@ -31,9 +31,7 @@ async function main() {
   if (role !== "OWNER" && role !== "VIEWER") {
     fail("papel deve ser OWNER ou VIEWER. MANAGER está reservado e não é criado no MVP.")
   }
-  if (!isAllowedEmail(email)) {
-    fail("este e-mail não está no ALLOWED_EMAILS. Acrescente-o à variável (separado por vírgula) e rode de novo — sem isso a conta não consegue entrar.")
-  }
+  // ALLOWED_EMAILS vale só para o administrador da plataforma (02/12/2026): o acesso ao time basta.
 
   const existing = await db.user.findUnique({ where: { email } })
   if (existing) fail("já existe usuário com este e-mail. Para definir ou trocar a senha, use `pnpm user:password`.")

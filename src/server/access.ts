@@ -1,8 +1,7 @@
 import { redirect } from "next/navigation"
 import { cache } from "react"
 
-import { accountTier } from "./account-tier"
-import { isAllowedEmail } from "./allowlist"
+import { accountTier, tierPassesAllowlist } from "./account-tier"
 import { auth } from "./auth"
 import { db } from "./db"
 
@@ -24,8 +23,8 @@ export interface SessionUser {
 
 /**
  * Usuário da sessão, ou null. A cada requisição: conta ativa (`isActive`) e a
- * allowlist em dois níveis (P25) — fora de ALLOWED_EMAILS só passa a conta cujo
- * único nível é MEMBER. Tirar o e-mail da lista continua derrubando gestor e leitor.
+ * allowlist (`tierPassesAllowlist`) — ALLOWED_EMAILS vale só para o administrador da
+ * plataforma; gestor, leitor e colaborador dependem do acesso ao time, revogável na tela.
  */
 export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   const session = await auth()
@@ -33,7 +32,7 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   if (!user?.id || !user.email || !user.organizationId) return null
   const row = await db.user.findUnique({ where: { id: user.id }, select: { isActive: true, isPlatformAdmin: true } })
   if (!row?.isActive) return null
-  if (!isAllowedEmail(user.email) && (await accountTier(user.id, row.isPlatformAdmin)) !== "member") return null
+  if (!tierPassesAllowlist(await accountTier(user.id, row.isPlatformAdmin), user.email)) return null
   return {
     id: user.id,
     email: user.email,

@@ -30,7 +30,7 @@ DATABASE_URL=            # Neon, connection string com pooler
 DIRECT_URL=              # Neon, conexão direta — usada por prisma migrate
 AUTH_SECRET=             # openssl rand -base64 32
 AUTH_URL=                # http://localhost:3000 em dev
-ALLOWED_EMAILS=          # e-mails que podem entrar, separados por vírgula — kill switch
+ALLOWED_EMAILS=          # e-mails de administrador da plataforma, separados por vírgula — kill switch
 DEFAULT_ORG_SLUG=suporte
 TZ=America/Sao_Paulo
 ```
@@ -54,7 +54,7 @@ pnpm user:password       # gera nova senha para um e-mail existente e desbloquei
 
 Os dois geram uma senha aleatória, mostram **uma única vez** no terminal e gravam só o hash. Guarde no gerenciador de senhas. Ambos registram a operação no AuditLog.
 
-- Gestor, leitura e administrador precisam do e-mail em `ALLOWED_EMAILS` para entrar. Tirar um e-mail da variável revoga o acesso na hora, inclusive de sessões abertas. O colaborador é a exceção — veja "Portal do colaborador".
+- Só o administrador da plataforma precisa do e-mail em `ALLOWED_EMAILS` para entrar; tirar o e-mail dele da variável revoga o acesso na hora, inclusive de sessões abertas. Gestor, leitura e colaborador entram pelo acesso ao time (Configurações › Times e acessos ou `pnpm team:access`): revogar o acesso ali derruba na hora, sem deploy.
 - 5 senhas erradas seguidas bloqueiam a conta por 15 minutos. `pnpm user:password` desbloqueia.
 - O seed cria o OWNER com o primeiro e-mail de `ALLOWED_EMAILS`, sem senha: defina com `pnpm user:password`.
 
@@ -71,7 +71,7 @@ pnpm member:deactivate   # por e-mail: desativa a conta e revoga o acesso ao por
 
 `pnpm member:invite` pergunta o e-mail de cada pessoa (sugere o do cadastro), gera uma senha aleatória por pessoa e imprime **uma única vez** um resumo com nome, e-mail e senha, pronto para copiar. Só o hash é gravado. Se o e-mail já tem conta (por exemplo, quem gerencia outro time), a conta é só ligada à pessoa e a senha não muda. Tudo vai para o AuditLog.
 
-**Allowlist em dois níveis — assimetria deliberada.** Conta com `isPlatformAdmin` ou com nível de gestor ou leitura em qualquer time continua exigindo o e-mail em `ALLOWED_EMAILS`: conta de privilégio alto só entra com deploy, e essa fricção é desejada. Conta cujo **único** nível é colaborador **dispensa** `ALLOWED_EMAILS`: ela depende da conta ativa (`User.isActive`), do acesso de colaborador ao time e da pessoa ativa no cadastro. Serão dezenas de pessoas, e exigir um deploy a cada contratação tornaria o sistema impraticável.
+**Allowlist só do administrador.** Só a conta com `isPlatformAdmin` (a que concede acessos) exige o e-mail em `ALLOWED_EMAILS`. Gestor, leitura e colaborador **dispensam** a lista: dependem da conta ativa (`User.isActive`) e do acesso ao time — e o colaborador, também da pessoa ativa no cadastro. Promover alguém a gestor não exige deploy.
 
 Encerrar o acesso de um colaborador: `pnpm member:deactivate`, ou simplesmente desativar a pessoa no cadastro do time — pessoa inativa não entra no portal, mesmo com login válido. Mudar o nível de uma conta (de colaborador para gestor, por exemplo) vale a partir do próximo login.
 
@@ -98,7 +98,7 @@ Os dois rodam contra o banco do `.env.local` e precisam de um usuário com `isPl
 
 O que **não** é semeado, de propósito: nenhuma pessoa, nenhuma competência, nenhuma responsabilidade, nenhuma daily, combinado, 1:1 ou feedback, nenhum dado de demonstração. O gestor cadastra o próprio time; cada tela vazia diz o que fazer primeiro. O `pnpm db:seed` é só do time do Suporte.
 
-**Passo manual — `ALLOWED_EMAILS`:** sem o e-mail na variável, o gestor não entra. O script imprime a linha pronta (`ALLOWED_EMAILS=...`) quando o e-mail ainda não está nela. Cole o valor na Vercel (Settings → Environment Variables → `ALLOWED_EMAILS`, ambiente Production), faça um redeploy para valer, e atualize também o `.env.local`. Revogar acesso a um time é `pnpm team:access`; tirar o e-mail da variável bloqueia a conta inteira.
+**`ALLOWED_EMAILS`:** o gestor do time novo entra sem estar na variável. Só se ele for administrador da plataforma o script imprime a linha pronta (`ALLOWED_EMAILS=...`) para colar na Vercel (com redeploy) e no `.env.local`. Revogar acesso a um time é `pnpm team:access`.
 
 Times, módulos e acessos também podem ser ajustados pela tela **Configurações → Times e acessos**, visível só para quem tem `isPlatformAdmin`. Desligar um módulo não apaga nada: os registros ficam no banco e só deixam de aparecer naquele time.
 
@@ -162,7 +162,7 @@ Passo a passo (uma vez):
 4. *Settings → Deployment Protection*: **Vercel Authentication**, escopo **Standard Protection**. Fecha as URLs de preview, que carregam dados de seed com nomes e feedbacks. O domínio de produção continua público no plano Hobby — quem o protege é a tela de login (allowlist + senha + bloqueio após 5 tentativas).
 5. Depois do primeiro deploy: crie as contas com `pnpm user:create` / `pnpm user:password` apontando o `.env.local` para o banco de produção, e confira que `/ui-lab` responde 404 no domínio de produção (ele só existe em desenvolvimento).
 
-Revogar acesso: tire o e-mail de `ALLOWED_EMAILS` na Vercel e faça *Redeploy* — sessões abertas caem na próxima requisição.
+Revogar acesso: de gestor, leitura ou colaborador, revogue em Configurações › Times e acessos (ou `pnpm team:access`) — cai na próxima requisição. Do administrador, tire o e-mail de `ALLOWED_EMAILS` na Vercel e faça *Redeploy*.
 
 ## Backup
 

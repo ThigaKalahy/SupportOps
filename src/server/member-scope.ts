@@ -3,8 +3,7 @@ import { cache } from "react"
 import { lockCutoff } from "../lib/daily-lock.ts"
 import { labels } from "../lib/labels.ts"
 
-import { accountTier } from "./account-tier.ts"
-import { isAllowedEmail } from "./allowlist.ts"
+import { passesAllowlist } from "./account-tier.ts"
 import { writeAudit, type AuditEntry } from "./audit.ts"
 import { db } from "./db.ts"
 
@@ -95,11 +94,8 @@ export const requireMemberContext = cache(async (): Promise<MemberContext> => {
   const session = await auth()
   const userId = session?.user?.id
   if (!userId) throw new MemberAccessError("unauthenticated")
-  // Conta fora da allowlist só passa se for SÓ colaboradora (allowlist em dois níveis).
-  if (!isAllowedEmail(session.user.email)) {
-    const user = await db.user.findUnique({ where: { id: userId }, select: { isPlatformAdmin: true } })
-    if (!user || (await accountTier(userId, user.isPlatformAdmin)) !== "member") throw new MemberAccessError("unauthenticated")
-  }
+  // Allowlist: só o administrador da plataforma precisa do e-mail em ALLOWED_EMAILS.
+  if (!(await passesAllowlist(userId, session.user.email))) throw new MemberAccessError("unauthenticated")
 
   const requested = (await cookies()).get(ACTIVE_TEAM_COOKIE)?.value
   if (requested) {

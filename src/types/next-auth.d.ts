@@ -6,6 +6,8 @@ declare module "next-auth" {
     organizationId: string
     /** P25: conta só de colaborador — o middleware a manda para o portal. */
     memberOnly?: boolean
+    /** Administrador da plataforma: só ele precisa do e-mail em ALLOWED_EMAILS (02/12/2026). */
+    platformAdmin?: boolean
   }
 
   interface Session {
@@ -13,6 +15,7 @@ declare module "next-auth" {
       id: string
       organizationId: string
       memberOnly?: boolean
+      platformAdmin?: boolean
     } & DefaultSession["user"]
   }
 }

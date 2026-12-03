@@ -3,7 +3,8 @@
  * recuperação por e-mail). Gera uma senha aleatória para um e-mail existente,
  * mostra UMA vez, grava só o hash e desbloqueia a conta.
  */
-import { isAllowedEmail, normalizeEmail } from "../src/server/allowlist.ts"
+import { passesAllowlist } from "../src/server/account-tier.ts"
+import { normalizeEmail } from "../src/server/allowlist.ts"
 import { writeAudit } from "../src/server/audit.ts"
 import { db } from "../src/server/db.ts"
 import { generatePassword, hashPassword } from "../src/server/password.ts"
@@ -38,8 +39,8 @@ async function main() {
   })
 
   console.log(`\nSenha redefinida para ${user.name}. Tentativas falhas zeradas e conta desbloqueada.`)
-  if (!isAllowedEmail(email)) {
-    console.log("Atenção: este e-mail não está no ALLOWED_EMAILS — a conta não consegue entrar até ser incluída.")
+  if (!(await passesAllowlist(user.id, email))) {
+    console.log("Atenção: conta de administrador (ou sem acesso a time) fora do ALLOWED_EMAILS — não entra até ser incluída.")
   }
   printPasswordOnce(email, password)
 }

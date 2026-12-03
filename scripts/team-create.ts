@@ -9,9 +9,11 @@
  * responsabilidade ou dado de demonstração.
  *
  * O administrador é o único `isPlatformAdmin` da organização (ou ADMIN_EMAIL).
- * ALLOWED_EMAILS é variável de ambiente: o script imprime a linha pronta, não a edita.
+ * ALLOWED_EMAILS vale só para o administrador da plataforma (02/12/2026): o gestor entra
+ * pelo acesso ao time. Se o gestor for administrador, o script imprime a linha pronta.
  */
-import { allowedEmails, isAllowedEmail } from "../src/server/allowlist.ts"
+import { passesAllowlist } from "../src/server/account-tier.ts"
+import { allowedEmails } from "../src/server/allowlist.ts"
 import { defaultOrganizationId } from "../src/server/audit.ts"
 import { db } from "../src/server/db.ts"
 import { createTeam, parseModuleList, ProvisioningError, resolveAdmin } from "../src/server/provisioning.ts"
@@ -44,8 +46,10 @@ async function main() {
   if (result.managerPassword) printPasswordOnce(email, result.managerPassword)
   else console.log(`\nO gestor ${email} já tinha conta: usa a senha atual.`)
 
-  if (!isAllowedEmail(email)) {
-    console.log("Acrescente o e-mail do gestor ao ALLOWED_EMAILS (Vercel → Settings → Environment Variables) e no .env.local:")
+  // Gestor entra pelo acesso ao time; só o administrador da plataforma precisa da lista (02/12/2026).
+  const manager = await db.user.findUnique({ where: { email }, select: { id: true } })
+  if (manager && !(await passesAllowlist(manager.id, email))) {
+    console.log("Conta de administrador da plataforma: acrescente o e-mail ao ALLOWED_EMAILS (Vercel → Settings → Environment Variables) e no .env.local:")
     console.log(`  ALLOWED_EMAILS=${[...allowedEmails(), email].join(",")}\n`)
   }
 }

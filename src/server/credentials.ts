@@ -1,6 +1,6 @@
 
-import { accountTier } from "./account-tier.ts"
-import { isAllowedEmail, normalizeEmail } from "./allowlist.ts"
+import { accountTier, tierPassesAllowlist } from "./account-tier.ts"
+import { normalizeEmail } from "./allowlist.ts"
 import { defaultOrganizationId, writeAudit } from "./audit.ts"
 import { db } from "./db.ts"
 import { comparePassword, DUMMY_HASH } from "./password.ts"
@@ -9,10 +9,10 @@ import { comparePassword, DUMMY_HASH } from "./password.ts"
  * Verificação de e-mail + senha (provider Credentials do Auth.js).
  *
  * Regras (CLAUDE.md, segurança):
- * 1. Allowlist em dois níveis (P25): conta com `isPlatformAdmin` ou nível
- *    MANAGER/VIEWER só entra com o e-mail em ALLOWED_EMAILS; conta cujo ÚNICO nível
- *    é MEMBER dispensa a lista. Fora dela e sem ser só colaboradora: recusado.
- *    Conta com `isActive` falso nunca entra.
+ * 1. Allowlist (P25, revista em 02/12/2026): só a conta com `isPlatformAdmin` (ou sem
+ *    acesso a time nenhum) precisa do e-mail em ALLOWED_EMAILS; gestor, leitor e
+ *    colaborador entram pelo acesso ao time (`tierPassesAllowlist`). Conta com
+ *    `isActive` falso nunca entra.
  * 2. bcrypt.compare roda SEMPRE — inclusive para e-mail inexistente, fora da
  *    allowlist ou conta bloqueada — contra um hash descartável. Retorno
  *    antecipado vazaria, por tempo de resposta, quais contas existem.
@@ -30,8 +30,10 @@ export interface AuthenticatedUser {
   email: string
   name: string
   organizationId: string
-  /** Só colaborador (P25): vai para o portal e dispensa ALLOWED_EMAILS. */
+  /** Só colaborador (P25): vai para o portal. */
   memberOnly: boolean
+  /** Administrador da plataforma: o middleware confere ALLOWED_EMAILS só para ele. */
+  platformAdmin: boolean
 }
 
 type FailureReason = "not_allowlisted" | "unknown_email" | "no_password" | "inactive" | "locked" | "wrong_password"
@@ -66,7 +68,7 @@ export async function verifyCredentials(
 
   const user = await db.user.findUnique({ where: { email } })
   const tier = user ? await accountTier(user.id, user.isPlatformAdmin) : "none"
-  if (!isAllowedEmail(email) && tier !== "member") {
+  if (!tierPassesAllowlist(tier, email)) {
     await deps.compare(password, DUMMY_HASH)
     return fail("not_allowlisted")
   }
@@ -108,5 +110,5 @@ export async function verifyCredentials(
     { action: "auth.login.success", entity: "User", entityId: user.id, after: { email } },
     { organizationId: user.organizationId, userId: user.id },
   )
-  return { id: user.id, email: user.email, name: user.name, organizationId: user.organizationId, memberOnly: tier === "member" }
+  return { id: user.id, email: user.email, name: user.name, organizationId: user.organizationId, memberOnly: tier === "member", platformAdmin: tier === "admin" }
 }
